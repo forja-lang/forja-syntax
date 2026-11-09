@@ -471,7 +471,7 @@ mod tests {
     fn parsear_fuente(fuente: &str) -> Result<Programa, Vec<ErrorForja>> {
         let mut lexer = Lexer::new(fuente);
         let tokens = lexer.tokenize()?;
-        let mut parser = Parser::new(tokens);
+        let mut parser = Parser::nuevo(tokens);
         parser.parse()
     }
 

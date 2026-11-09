@@ -343,7 +343,7 @@ pub struct Token {
 }
 
 impl Token {
-    pub fn new(kind: TokenTipo, linea: usize, columna: usize) -> Self {
+    pub fn nuevo(kind: TokenTipo, linea: usize, columna: usize) -> Self {
         Token {
             kind,
             linea,

@@ -46,7 +46,7 @@ impl Lexer {
             // Los tokens pendientes de una interpolación (${...}) se encolan
             // aunque el fuente ya haya llegado al final; drenarlos antes del EOF.
             if self.pos >= self.fuente.len() && self.tokens_pendientes.is_empty() {
-                tokens.push(Token::new(TokenTipo::EOF, self.linea, self.columna));
+                tokens.push(Token::nuevo(TokenTipo::EOF, self.linea, self.columna));
                 break;
             }
 
@@ -226,7 +226,7 @@ impl Lexer {
 
     /// Lee un identificador o keyword
     fn leer_identificador_o_keyword(&mut self) -> TokenTipo {
-        // Reutilizar string_buf en vez de crear un String nuevo por cada token
+        // Reutilizar string_buf en vez de crear un String new por cada token
         self.buffer_texto.clear();
         while let Some(ch) = self.actual() {
             if ch.is_alphanumeric() || ch == '_' {
@@ -393,20 +393,36 @@ impl Lexer {
                 match self.advance() {
                     Some('n') => {
                         self.advance(); // consumir comilla de cierre '
-                        Ok(Some(Token::new(TokenTipo::Caracter('\n'), linea, columna)))
+                        Ok(Some(Token::nuevo(
+                            TokenTipo::Caracter('\n'),
+                            linea,
+                            columna,
+                        )))
                     }
                     Some('t') => {
                         self.advance();
-                        Ok(Some(Token::new(TokenTipo::Caracter('\t'), linea, columna)))
+                        Ok(Some(Token::nuevo(
+                            TokenTipo::Caracter('\t'),
+                            linea,
+                            columna,
+                        )))
                     }
                     Some('\\') => {
                         self.advance();
-                        Ok(Some(Token::new(TokenTipo::Caracter('\\'), linea, columna)))
+                        Ok(Some(Token::nuevo(
+                            TokenTipo::Caracter('\\'),
+                            linea,
+                            columna,
+                        )))
                     }
                     Some('\'') => {
                         // '\''  →  \ escapó la comilla, ahora viene la comilla de cierre
                         if self.advance() == Some('\'') {
-                            Ok(Some(Token::new(TokenTipo::Caracter('\''), linea, columna)))
+                            Ok(Some(Token::nuevo(
+                                TokenTipo::Caracter('\''),
+                                linea,
+                                columna,
+                            )))
                         } else {
                             Err(ErrorForja::con_codigo(
                                 ErrorTipo::ErrorLexico, linea, columna,
@@ -418,7 +434,11 @@ impl Lexer {
                     }
                     Some('r') => {
                         self.advance();
-                        Ok(Some(Token::new(TokenTipo::Caracter('\r'), linea, columna)))
+                        Ok(Some(Token::nuevo(
+                            TokenTipo::Caracter('\r'),
+                            linea,
+                            columna,
+                        )))
                     }
                     Some(c) => Err(ErrorForja::con_codigo(
                         ErrorTipo::ErrorLexico,
@@ -443,7 +463,7 @@ impl Lexer {
                 // Si el siguiente caracter es comilla de cierre, es un char literal
                 if self.actual() == Some('\'') {
                     self.advance(); // consumir '
-                    Ok(Some(Token::new(TokenTipo::Caracter(c), linea, columna)))
+                    Ok(Some(Token::nuevo(TokenTipo::Caracter(c), linea, columna)))
                 } else {
                     // Múltiples caracteres: 'texto' → convertir a string
                     let mut s = String::new();
@@ -455,7 +475,7 @@ impl Lexer {
                             None => break, // EOF sin cierre
                         }
                     }
-                    Ok(Some(Token::new(TokenTipo::Texto(s), linea, columna)))
+                    Ok(Some(Token::nuevo(TokenTipo::Texto(s), linea, columna)))
                 }
             }
             None => Err(ErrorForja::con_codigo(
@@ -563,7 +583,7 @@ impl Lexer {
                             primer_fragmento = Some(texto_actual);
                         } else {
                             // Fragmento intermedio: va a tokens_pendientes
-                            self.tokens_pendientes.push(Token::new(
+                            self.tokens_pendientes.push(Token::nuevo(
                                 TokenTipo::Texto(texto_actual),
                                 linea_act,
                                 col_act,
@@ -611,7 +631,7 @@ impl Lexer {
             // Hubo interpolación: el último fragmento (s) va a tokens_pendientes
             let (linea_act, col_act) = (self.linea, self.columna);
             self.tokens_pendientes
-                .push(Token::new(TokenTipo::Texto(s), linea_act, col_act));
+                .push(Token::nuevo(TokenTipo::Texto(s), linea_act, col_act));
             // Devolvemos el primer fragmento
             Ok(TokenTipo::Texto(primero))
         } else {
@@ -661,7 +681,7 @@ impl Lexer {
                 Some('(') => {
                     paren_depth += 1;
                     self.advance();
-                    self.tokens_pendientes.push(Token::new(
+                    self.tokens_pendientes.push(Token::nuevo(
                         TokenTipo::ParenAbrir,
                         self.linea,
                         self.columna,
@@ -670,7 +690,7 @@ impl Lexer {
                 Some(')') => {
                     paren_depth -= 1;
                     self.advance();
-                    self.tokens_pendientes.push(Token::new(
+                    self.tokens_pendientes.push(Token::nuevo(
                         TokenTipo::ParenCerrar,
                         self.linea,
                         self.columna,
@@ -679,7 +699,7 @@ impl Lexer {
                 Some('[') => {
                     bracket_depth += 1;
                     self.advance();
-                    self.tokens_pendientes.push(Token::new(
+                    self.tokens_pendientes.push(Token::nuevo(
                         TokenTipo::CorcheteAbrir,
                         self.linea,
                         self.columna,
@@ -688,7 +708,7 @@ impl Lexer {
                 Some(']') => {
                     bracket_depth -= 1;
                     self.advance();
-                    self.tokens_pendientes.push(Token::new(
+                    self.tokens_pendientes.push(Token::nuevo(
                         TokenTipo::CorcheteCerrar,
                         self.linea,
                         self.columna,
@@ -703,7 +723,7 @@ impl Lexer {
                         TokenTipo::Mas
                     };
                     self.tokens_pendientes
-                        .push(Token::new(tipo_token, self.linea, self.columna));
+                        .push(Token::nuevo(tipo_token, self.linea, self.columna));
                 }
                 Some('-') => {
                     self.advance();
@@ -714,7 +734,7 @@ impl Lexer {
                         TokenTipo::Menos
                     };
                     self.tokens_pendientes
-                        .push(Token::new(tipo_token, self.linea, self.columna));
+                        .push(Token::nuevo(tipo_token, self.linea, self.columna));
                 }
                 Some('*') => {
                     self.advance();
@@ -725,7 +745,7 @@ impl Lexer {
                         TokenTipo::Por
                     };
                     self.tokens_pendientes
-                        .push(Token::new(tipo_token, self.linea, self.columna));
+                        .push(Token::nuevo(tipo_token, self.linea, self.columna));
                 }
                 Some('%') => {
                     self.advance();
@@ -736,7 +756,7 @@ impl Lexer {
                         TokenTipo::Porcentaje
                     };
                     self.tokens_pendientes
-                        .push(Token::new(tipo_token, self.linea, self.columna));
+                        .push(Token::nuevo(tipo_token, self.linea, self.columna));
                 }
                 Some('/') => {
                     self.advance();
@@ -747,11 +767,11 @@ impl Lexer {
                         TokenTipo::Dividido
                     };
                     self.tokens_pendientes
-                        .push(Token::new(tipo_token, self.linea, self.columna));
+                        .push(Token::nuevo(tipo_token, self.linea, self.columna));
                 }
                 Some('.') => {
                     self.advance();
-                    self.tokens_pendientes.push(Token::new(
+                    self.tokens_pendientes.push(Token::nuevo(
                         TokenTipo::Punto,
                         self.linea,
                         self.columna,
@@ -759,7 +779,7 @@ impl Lexer {
                 }
                 Some(',') => {
                     self.advance();
-                    self.tokens_pendientes.push(Token::new(
+                    self.tokens_pendientes.push(Token::nuevo(
                         TokenTipo::Coma,
                         self.linea,
                         self.columna,
@@ -769,13 +789,13 @@ impl Lexer {
                     self.advance();
                     if self.actual() == Some('=') {
                         self.advance();
-                        self.tokens_pendientes.push(Token::new(
+                        self.tokens_pendientes.push(Token::nuevo(
                             TokenTipo::IgualIgual,
                             self.linea,
                             self.columna,
                         ));
                     } else {
-                        self.tokens_pendientes.push(Token::new(
+                        self.tokens_pendientes.push(Token::nuevo(
                             TokenTipo::Igual,
                             self.linea,
                             self.columna,
@@ -786,13 +806,13 @@ impl Lexer {
                     self.advance();
                     if self.actual() == Some('=') {
                         self.advance();
-                        self.tokens_pendientes.push(Token::new(
+                        self.tokens_pendientes.push(Token::nuevo(
                             TokenTipo::Diferente,
                             self.linea,
                             self.columna,
                         ));
                     } else {
-                        self.tokens_pendientes.push(Token::new(
+                        self.tokens_pendientes.push(Token::nuevo(
                             TokenTipo::No,
                             self.linea,
                             self.columna,
@@ -803,13 +823,13 @@ impl Lexer {
                     self.advance();
                     if self.actual() == Some('=') {
                         self.advance();
-                        self.tokens_pendientes.push(Token::new(
+                        self.tokens_pendientes.push(Token::nuevo(
                             TokenTipo::MayorIgual,
                             self.linea,
                             self.columna,
                         ));
                     } else {
-                        self.tokens_pendientes.push(Token::new(
+                        self.tokens_pendientes.push(Token::nuevo(
                             TokenTipo::Mayor,
                             self.linea,
                             self.columna,
@@ -820,13 +840,13 @@ impl Lexer {
                     self.advance();
                     if self.actual() == Some('=') {
                         self.advance();
-                        self.tokens_pendientes.push(Token::new(
+                        self.tokens_pendientes.push(Token::nuevo(
                             TokenTipo::MenorIgual,
                             self.linea,
                             self.columna,
                         ));
                     } else {
-                        self.tokens_pendientes.push(Token::new(
+                        self.tokens_pendientes.push(Token::nuevo(
                             TokenTipo::Menor,
                             self.linea,
                             self.columna,
@@ -837,13 +857,13 @@ impl Lexer {
                     self.advance();
                     if self.actual() == Some('&') {
                         self.advance();
-                        self.tokens_pendientes.push(Token::new(
+                        self.tokens_pendientes.push(Token::nuevo(
                             TokenTipo::Y,
                             self.linea,
                             self.columna,
                         ));
                     } else {
-                        self.tokens_pendientes.push(Token::new(
+                        self.tokens_pendientes.push(Token::nuevo(
                             TokenTipo::Amp,
                             self.linea,
                             self.columna,
@@ -854,7 +874,7 @@ impl Lexer {
                     self.advance();
                     if self.actual() == Some('|') {
                         self.advance();
-                        self.tokens_pendientes.push(Token::new(
+                        self.tokens_pendientes.push(Token::nuevo(
                             TokenTipo::O,
                             self.linea,
                             self.columna,
@@ -872,7 +892,7 @@ impl Lexer {
                 }
                 Some(':') => {
                     self.advance();
-                    self.tokens_pendientes.push(Token::new(
+                    self.tokens_pendientes.push(Token::nuevo(
                         TokenTipo::DosPuntos,
                         self.linea,
                         self.columna,
@@ -880,7 +900,7 @@ impl Lexer {
                 }
                 Some('?') => {
                     self.advance();
-                    self.tokens_pendientes.push(Token::new(
+                    self.tokens_pendientes.push(Token::nuevo(
                         TokenTipo::Interrogacion,
                         self.linea,
                         self.columna,
@@ -913,7 +933,7 @@ impl Lexer {
                             }
                         }
                     }
-                    self.tokens_pendientes.push(Token::new(
+                    self.tokens_pendientes.push(Token::nuevo(
                         TokenTipo::Texto(contenido),
                         linea_act,
                         col_act,
@@ -923,13 +943,13 @@ impl Lexer {
                     // String literal anidado dentro de interpolación
                     let tipo_token = self.leer_texto()?;
                     self.tokens_pendientes
-                        .push(Token::new(tipo_token, self.linea, self.columna));
+                        .push(Token::nuevo(tipo_token, self.linea, self.columna));
                 }
                 _ => {
                     let ch = self.actual().unwrap();
                     if ch.is_ascii_digit() {
                         let tipo_token = self.leer_numero();
-                        self.tokens_pendientes.push(Token::new(
+                        self.tokens_pendientes.push(Token::nuevo(
                             tipo_token,
                             self.linea,
                             self.columna,
@@ -958,7 +978,7 @@ impl Lexer {
                             "nulo" => TokenTipo::Nulo,
                             _ => TokenTipo::Identificador(self.buffer_texto.clone()),
                         };
-                        self.tokens_pendientes.push(Token::new(
+                        self.tokens_pendientes.push(Token::nuevo(
                             tipo_token,
                             self.linea,
                             self.columna,
@@ -1103,7 +1123,7 @@ impl Lexer {
                         self.advance();
                         doc.push(ch);
                     }
-                    return Ok(Some(Token::new(
+                    return Ok(Some(Token::nuevo(
                         TokenTipo::DocComment(doc.trim().to_string()),
                         linea,
                         columna,
@@ -1228,7 +1248,11 @@ impl Lexer {
                             return self.leer_caracter(linea, columna);
                         }
                         self.advance(); // consumir comilla de cierre '
-                        return Ok(Some(Token::new(TokenTipo::Texto(content), linea, columna)));
+                        return Ok(Some(Token::nuevo(
+                            TokenTipo::Texto(content),
+                            linea,
+                            columna,
+                        )));
                     }
                     if ch == '\n' || ch == '\r' {
                         break;
@@ -1248,7 +1272,7 @@ impl Lexer {
             '"' => {
                 return self
                     .leer_texto()
-                    .map(|kind| Some(Token::new(kind, linea, columna)));
+                    .map(|kind| Some(Token::nuevo(kind, linea, columna)));
             }
 
             // Carácter desconocido
@@ -1265,7 +1289,7 @@ impl Lexer {
             }
         };
 
-        Ok(Some(Token::new(tipo_token, linea, columna)))
+        Ok(Some(Token::nuevo(tipo_token, linea, columna)))
     }
 }
 

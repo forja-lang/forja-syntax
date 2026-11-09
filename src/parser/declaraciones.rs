@@ -1,7 +1,7 @@
 use super::*;
 
 impl Parser {
-    pub fn new(tokens: Vec<Token>) -> Self {
+    pub fn nuevo(tokens: Vec<Token>) -> Self {
         Parser {
             tokens,
             pos: 0,

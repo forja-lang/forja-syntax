@@ -1,6 +1,6 @@
 use crate::ast::*;
 use crate::error::{ErrorForja, ErrorTipo, Span};
-use crate::token::{Token, TokenKind};
+use crate::token::{Token, TokenTipo};
 
 pub mod control;
 pub mod declaraciones;
@@ -51,11 +51,11 @@ impl Parser {
 
     /// Verifica si es EOF
     fn es_eof(&self) -> bool {
-        self.pos >= self.tokens.len() || self.peek().kind == TokenKind::EOF
+        self.pos >= self.tokens.len() || self.peek().kind == TokenTipo::EOF
     }
 
     /// Espera y consume un token de cierto tipo, o lanza error
-    fn esperar(&mut self, kind: TokenKind, mensaje: &str) -> Result<(), ErrorForja> {
+    fn esperar(&mut self, kind: TokenTipo, mensaje: &str) -> Result<(), ErrorForja> {
         if self.coincide(kind) {
             self.avanzar();
             Ok(())
@@ -76,17 +76,17 @@ impl Parser {
     fn esperar_identificador(&mut self, mensaje: &str) -> Result<String, ErrorForja> {
         let token = self.peek().kind.clone();
         let nombre = match &token {
-            TokenKind::Identificador(name) => name.clone(),
+            TokenTipo::Identificador(name) => name.clone(),
             // Soft keywords: todos los keywords pueden usarse como nombres
-            TokenKind::Este => "self".to_string(),
-            TokenKind::TipoEntero => "Entero".to_string(),
-            TokenKind::TipoDecimal => "Decimal".to_string(),
-            TokenKind::TipoTexto => "Texto".to_string(),
-            TokenKind::TipoBooleano => "Booleano".to_string(),
-            TokenKind::TipoExacto => "Exacto".to_string(),
-            TokenKind::Enviar => "enviar".to_string(),
-            TokenKind::Recibir => "recibir".to_string(),
-            TokenKind::Unir => "unir".to_string(),
+            TokenTipo::Este => "self".to_string(),
+            TokenTipo::TipoEntero => "Entero".to_string(),
+            TokenTipo::TipoDecimal => "Decimal".to_string(),
+            TokenTipo::TipoTexto => "Texto".to_string(),
+            TokenTipo::TipoBooleano => "Booleano".to_string(),
+            TokenTipo::TipoExacto => "Exacto".to_string(),
+            TokenTipo::Enviar => "enviar".to_string(),
+            TokenTipo::Recibir => "recibir".to_string(),
+            TokenTipo::Unir => "unir".to_string(),
             // Cualquier otro keyword se convierte a string y se usa como nombre
             _ => {
                 let s = format!("{}", token);
@@ -95,7 +95,7 @@ impl Parser {
                     || s.starts_with('{')
                     || s.starts_with('[')
                     || s.starts_with('"')
-                    || token == TokenKind::EOF
+                    || token == TokenTipo::EOF
                 {
                     return Err(ErrorForja::con_codigo(
                         ErrorTipo::ErrorSintactico,
@@ -127,36 +127,36 @@ impl Parser {
         }
         matches!(
             self.peek().kind,
-            TokenKind::Identificador(_)
-                | TokenKind::Numero(_)
-                | TokenKind::Decimal { .. }
-                | TokenKind::LiteralExacto(_, _)
-                | TokenKind::Texto(_)
-                | TokenKind::Caracter(_)
-                | TokenKind::Verdadero
-                | TokenKind::Falso
-                | TokenKind::Nulo
-                | TokenKind::ParenAbrir
-                | TokenKind::CorcheteAbrir
-                | TokenKind::Nuevo
-                | TokenKind::Este
-                | TokenKind::Escribir
-                | TokenKind::Coincidir
-                | TokenKind::No
-                | TokenKind::Menos
-                | TokenKind::Amp
-                | TokenKind::Tipo
+            TokenTipo::Identificador(_)
+                | TokenTipo::Numero(_)
+                | TokenTipo::Decimal { .. }
+                | TokenTipo::LiteralExacto(_, _)
+                | TokenTipo::Texto(_)
+                | TokenTipo::Caracter(_)
+                | TokenTipo::Verdadero
+                | TokenTipo::Falso
+                | TokenTipo::Nulo
+                | TokenTipo::ParenAbrir
+                | TokenTipo::CorcheteAbrir
+                | TokenTipo::Nuevo
+                | TokenTipo::Este
+                | TokenTipo::Escribir
+                | TokenTipo::Coincidir
+                | TokenTipo::No
+                | TokenTipo::Menos
+                | TokenTipo::Amp
+                | TokenTipo::Tipo
                 // `resultado` y `anterior(...)` empiezan una expresión: sin
                 // esto, `retornar resultado` se partía en `retornar` + una
                 // sentencia aparte y la función devolvía nulo.
-                | TokenKind::ResultadoKw
-                | TokenKind::Anterior
-        ) || (self.coincide(TokenKind::Funcion)
+                | TokenTipo::ResultadoKw
+                | TokenTipo::Anterior
+        ) || (self.coincide(TokenTipo::Funcion)
             // `func(x) { … }` (closure literal) empieza una expresión; una
             // declaración `funcion nombre(` no.
             && self
                 .peek_siguiente()
-                .is_some_and(|t| t.kind == TokenKind::ParenAbrir))
+                .is_some_and(|t| t.kind == TokenTipo::ParenAbrir))
     }
 
     // ============================================================
@@ -168,17 +168,17 @@ impl Parser {
         self.avanzar(); // consume 'coincidir'
 
         self.esperar(
-            TokenKind::ParenAbrir,
+            TokenTipo::ParenAbrir,
             "Se esperaba '(' después de 'coincidir'.",
         )?;
         let expr = self.parsear_expresion()?;
         self.esperar(
-            TokenKind::ParenCerrar,
+            TokenTipo::ParenCerrar,
             "Se esperaba ')' después de la expresión a coincidir.",
         )?;
 
         self.esperar(
-            TokenKind::LlaveAbrir,
+            TokenTipo::LlaveAbrir,
             "Se esperaba '{' para los brazos del match.",
         )?;
         let brazos = self.parsear_brazos_de_coincidencia()?;
@@ -194,8 +194,8 @@ impl Parser {
     fn parsear_brazos_de_coincidencia(&mut self) -> Result<Vec<BrazoMatch>, ErrorForja> {
         let mut brazos = Vec::new();
 
-        while !self.coincide(TokenKind::LlaveCerrar) && !self.es_eof() {
-            if !self.coincide(TokenKind::Caso) {
+        while !self.coincide(TokenTipo::LlaveCerrar) && !self.es_eof() {
+            if !self.coincide(TokenTipo::Caso) {
                 return Err(ErrorForja::con_codigo(
                     ErrorTipo::ErrorSintactico,
                     self.linea_actual(),
@@ -215,7 +215,7 @@ impl Parser {
             // El error se registra acá además de devolverse: la recuperación de
             // `parsear_declaracion` descarta los errores de un reintento, y sin
             // esto el usuario veía un error del checker en vez de este.
-            if self.coincide(TokenKind::Si) {
+            if self.coincide(TokenTipo::Si) {
                 let error = ErrorForja::con_codigo(
                     ErrorTipo::ErrorSintactico,
                     self.linea_actual(),
@@ -229,10 +229,10 @@ impl Parser {
             }
 
             // Opcionalmente consumir -> (sintaxis existente: caso Patron -> { ... })
-            if self.coincide(TokenKind::Menos) {
+            if self.coincide(TokenTipo::Menos) {
                 let col = self.columna_actual();
                 self.avanzar();
-                if self.coincide(TokenKind::Mayor) {
+                if self.coincide(TokenTipo::Mayor) {
                     self.avanzar();
                 } else {
                     return Err(ErrorForja::con_codigo(
@@ -247,10 +247,10 @@ impl Parser {
             }
 
             // Si hay {, parsear bloque completo; si no, parsear expresión simple
-            let cuerpo = if self.coincide(TokenKind::LlaveAbrir) {
+            let cuerpo = if self.coincide(TokenTipo::LlaveAbrir) {
                 self.avanzar(); // consume {
                 self.parsear_bloque()? // parsear_bloque consume el }
-            } else if self.coincide(TokenKind::Retornar) {
+            } else if self.coincide(TokenTipo::Retornar) {
                 // Si la expresión es 'retornar', parsear la declaración completa
                 let decl = self.parsear_declaracion()?.ok_or_else(|| {
                     ErrorForja::con_codigo(
@@ -279,7 +279,7 @@ impl Parser {
         }
 
         // Consumir la llave de cierre del match
-        if self.coincide(TokenKind::LlaveCerrar) {
+        if self.coincide(TokenTipo::LlaveCerrar) {
             self.avanzar();
         }
 
@@ -293,7 +293,7 @@ impl Parser {
         loop {
             let patron = self.parsear_patron()?;
             patrones.push(patron);
-            if self.coincide(TokenKind::Pipe) {
+            if self.coincide(TokenTipo::Pipe) {
                 self.avanzar(); // consume |
             } else {
                 break;
@@ -309,7 +309,7 @@ impl Parser {
     /// - literal (42, "hola", verdadero, etc.) → Literal(expr)
     fn parsear_patron(&mut self) -> Result<Patron, ErrorForja> {
         match &self.peek().kind {
-            TokenKind::Identificador(nombre) => {
+            TokenTipo::Identificador(nombre) => {
                 let nombre = nombre.clone();
                 self.avanzar();
 
@@ -319,15 +319,15 @@ impl Parser {
                 }
 
                 // Si sigue (, es constructor con parámetros: Nombre(p1, p2)
-                if self.coincide(TokenKind::ParenAbrir) {
+                if self.coincide(TokenTipo::ParenAbrir) {
                     self.avanzar(); // consume (
                     let mut subpatrones = Vec::new();
-                    if !self.coincide(TokenKind::ParenCerrar) {
+                    if !self.coincide(TokenTipo::ParenCerrar) {
                         loop {
                             subpatrones.push(self.parsear_patron()?);
-                            if self.coincide(TokenKind::Coma) {
+                            if self.coincide(TokenTipo::Coma) {
                                 self.avanzar();
-                                if self.coincide(TokenKind::ParenCerrar) {
+                                if self.coincide(TokenTipo::ParenCerrar) {
                                     break;
                                 }
                             } else {
@@ -336,7 +336,7 @@ impl Parser {
                         }
                     }
                     self.esperar(
-                        TokenKind::ParenCerrar,
+                        TokenTipo::ParenCerrar,
                         "Se esperaba ')' después de los subpatrones del constructor.",
                     )?;
                     Ok(Patron::Constructor(
@@ -357,17 +357,17 @@ impl Parser {
                     }
                 }
             }
-            TokenKind::Numero(_)
-            | TokenKind::Decimal { .. }
-            | TokenKind::LiteralExacto(_, _)
-            | TokenKind::Texto(_)
-            | TokenKind::Verdadero
-            | TokenKind::Falso
-            | TokenKind::Nulo => {
+            TokenTipo::Numero(_)
+            | TokenTipo::Decimal { .. }
+            | TokenTipo::LiteralExacto(_, _)
+            | TokenTipo::Texto(_)
+            | TokenTipo::Verdadero
+            | TokenTipo::Falso
+            | TokenTipo::Nulo => {
                 let expr = self.parsear_expresion_primaria()?;
                 Ok(Patron::Literal(expr))
             }
-            TokenKind::Menos => {
+            TokenTipo::Menos => {
                 // Número negativo como patrón: -5
                 let expr = self.parsear_expresion_unaria()?;
                 Ok(Patron::Literal(expr))
@@ -430,13 +430,13 @@ impl Parser {
     /// fuente (el signo se aplica al coeficiente). Devuelve `None` sin consumir
     /// nada si el próximo token no es un literal con punto.
     fn literal_decimal_exacto(&mut self) -> Option<Expresion> {
-        let negativo = self.coincide(TokenKind::Menos);
+        let negativo = self.coincide(TokenTipo::Menos);
         let pos_inicial = self.pos;
         if negativo {
             self.avanzar();
         }
         match self.peek().kind.clone() {
-            TokenKind::Decimal { coeff, escala, .. } => {
+            TokenTipo::Decimal { coeff, escala, .. } => {
                 self.avanzar();
                 let coeff = if negativo { -coeff } else { coeff };
                 Some(Expresion::LiteralExacto(coeff, escala))

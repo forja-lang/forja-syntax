@@ -3,37 +3,37 @@ use super::*;
 impl Parser {
     /// Parsea el núcleo de una expresión primaria (sin postfijo)
     pub(crate) fn parsear_expresion_primaria_interna(&mut self) -> Result<Expresion, ErrorForja> {
-        if self.coincide(TokenKind::LiteralExacto(0, 0))
-            || self.coincide(TokenKind::LiteralExacto(i128::MIN, 0))
+        if self.coincide(TokenTipo::LiteralExacto(0, 0))
+            || self.coincide(TokenTipo::LiteralExacto(i128::MIN, 0))
         {
-            if let TokenKind::LiteralExacto(coeff, scale) = self.peek().kind {
+            if let TokenTipo::LiteralExacto(coeff, scale) = self.peek().kind {
                 self.avanzar();
                 return Ok(Expresion::LiteralExacto(coeff, scale));
             }
         }
 
-        if self.coincide(TokenKind::Numero(0)) || self.coincide(TokenKind::Numero(i64::MIN)) {
-            if let TokenKind::Numero(n) = self.peek().kind {
+        if self.coincide(TokenTipo::Numero(0)) || self.coincide(TokenTipo::Numero(i64::MIN)) {
+            if let TokenTipo::Numero(n) = self.peek().kind {
                 self.avanzar();
                 return Ok(Expresion::LiteralNumero(n));
             }
         }
 
-        if self.coincide(TokenKind::Decimal {
+        if self.coincide(TokenTipo::Decimal {
             valor: 0.0,
             coeff: 0,
             escala: 0,
         }) {
-            if let TokenKind::Decimal { valor, .. } = self.peek().kind.clone() {
+            if let TokenTipo::Decimal { valor, .. } = self.peek().kind.clone() {
                 self.avanzar();
                 return Ok(Expresion::LiteralDecimal(valor));
             }
         }
 
-        if self.coincide(TokenKind::Texto(String::new()))
-            || self.coincide(TokenKind::Texto("".to_string()))
+        if self.coincide(TokenTipo::Texto(String::new()))
+            || self.coincide(TokenTipo::Texto("".to_string()))
         {
-            if let TokenKind::Texto(ref s) = self.peek().kind {
+            if let TokenTipo::Texto(ref s) = self.peek().kind {
                 let s = s.clone();
                 let linea_texto = self.peek().linea;
                 self.avanzar();
@@ -48,49 +48,49 @@ impl Parser {
         }
 
         // Caracter literal: 'A' → valor ASCII como i64
-        if self.coincide(TokenKind::Caracter(' ')) {
-            if let TokenKind::Caracter(c) = self.peek().kind.clone() {
+        if self.coincide(TokenTipo::Caracter(' ')) {
+            if let TokenTipo::Caracter(c) = self.peek().kind.clone() {
                 self.avanzar();
                 return Ok(Expresion::LiteralNumero(c as i64));
             }
         }
 
-        if self.coincide(TokenKind::Verdadero) {
+        if self.coincide(TokenTipo::Verdadero) {
             self.avanzar();
             return Ok(Expresion::LiteralBooleano(true));
         }
 
-        if self.coincide(TokenKind::Falso) {
+        if self.coincide(TokenTipo::Falso) {
             self.avanzar();
             return Ok(Expresion::LiteralBooleano(false));
         }
 
-        if self.coincide(TokenKind::Nulo) {
+        if self.coincide(TokenTipo::Nulo) {
             self.avanzar();
             return Ok(Expresion::LiteralNulo);
         }
 
         // Closure: func(param) { cuerpo } — función anónima como valor
-        if self.coincide(TokenKind::Funcion) {
+        if self.coincide(TokenTipo::Funcion) {
             self.avanzar();
             self.esperar(
-                TokenKind::ParenAbrir,
+                TokenTipo::ParenAbrir,
                 "Se esperaba '(' después de 'func' en el closure.",
             )?;
             let parametros = self.parsear_parametros()?;
             self.esperar(
-                TokenKind::ParenCerrar,
+                TokenTipo::ParenCerrar,
                 "Se esperaba ')' después de los parámetros del closure.",
             )?;
             self.esperar(
-                TokenKind::LlaveAbrir,
+                TokenTipo::LlaveAbrir,
                 "Se esperaba '{' para el cuerpo del closure.",
             )?;
             let cuerpo = self.parsear_bloque()?;
             return Ok(Expresion::Closure { parametros, cuerpo });
         }
 
-        if self.coincide(TokenKind::ParenAbrir) {
+        if self.coincide(TokenTipo::ParenAbrir) {
             self.profundidad_paren += 1;
             if self.profundidad_paren > MAX_ANIDAMIENTO_PAREN {
                 self.profundidad_paren -= 1;
@@ -108,42 +108,42 @@ impl Parser {
             let primero = self.parsear_expresion()?;
             self.profundidad_paren -= 1;
             // Si después de la primera expresión hay coma, es una tupla (a, b, ...)
-            if self.coincide(TokenKind::Coma) {
+            if self.coincide(TokenTipo::Coma) {
                 let mut elementos = vec![primero];
-                while self.coincide(TokenKind::Coma) {
+                while self.coincide(TokenTipo::Coma) {
                     self.avanzar();
-                    if self.coincide(TokenKind::ParenCerrar) {
+                    if self.coincide(TokenTipo::ParenCerrar) {
                         break;
                     }
                     elementos.push(self.parsear_expresion()?);
                 }
                 self.esperar(
-                    TokenKind::ParenCerrar,
+                    TokenTipo::ParenCerrar,
                     "Se esperaba ')' para cerrar la tupla.",
                 )?;
                 return Ok(Expresion::Arreglo(elementos));
             }
             self.esperar(
-                TokenKind::ParenCerrar,
+                TokenTipo::ParenCerrar,
                 "Se esperaba ')' para cerrar la expresión.",
             )?;
             return Ok(Expresion::Grupo(Box::new(primero)));
         }
 
-        if self.coincide(TokenKind::CorcheteAbrir) {
+        if self.coincide(TokenTipo::CorcheteAbrir) {
             return self.parsear_arreglo();
         }
 
         // Mapa literal: {"clave": valor, ...}
-        if self.coincide(TokenKind::LlaveAbrir) {
+        if self.coincide(TokenTipo::LlaveAbrir) {
             return self.parsear_mapa();
         }
 
         // Identificador, llamada a función, acceso a miembro o instanciación
-        if self.coincide(TokenKind::Identificador(String::new()))
-            || self.coincide(TokenKind::Identificador("".to_string()))
+        if self.coincide(TokenTipo::Identificador(String::new()))
+            || self.coincide(TokenTipo::Identificador("".to_string()))
         {
-            let nombre = if let TokenKind::Identificador(ref id) = self.peek().kind {
+            let nombre = if let TokenTipo::Identificador(ref id) = self.peek().kind {
                 id.clone()
             } else {
                 unreachable!()
@@ -160,11 +160,11 @@ impl Parser {
                 || nombre == "Nada"
                 || nombre == "Ninguno"
                 || nombre == "None")
-                && self.coincide(TokenKind::ParenAbrir)
+                && self.coincide(TokenTipo::ParenAbrir)
             {
                 self.avanzar(); // consume (
                                 // Constructor sin argumentos: Ok(), Error(), Algo(), Alguno(), Nada(), Ninguno(), None()
-                if self.coincide(TokenKind::ParenCerrar) {
+                if self.coincide(TokenTipo::ParenCerrar) {
                     self.avanzar(); // consume )
                     return match nombre.as_str() {
                         "Ok" => Ok(Expresion::Ok(Box::new(Expresion::LiteralNulo))),
@@ -178,7 +178,7 @@ impl Parser {
                 }
                 let arg = self.parsear_expresion()?;
                 self.esperar(
-                    TokenKind::ParenCerrar,
+                    TokenTipo::ParenCerrar,
                     "Se esperaba ')' después del argumento.",
                 )?;
                 return match nombre.as_str() {
@@ -190,11 +190,11 @@ impl Parser {
             }
 
             // Instanciación con BD()
-            if nombre == "BD" && self.coincide(TokenKind::ParenAbrir) {
+            if nombre == "BD" && self.coincide(TokenTipo::ParenAbrir) {
                 self.avanzar();
                 let argumentos = self.parsear_argumentos()?;
                 self.esperar(
-                    TokenKind::ParenCerrar,
+                    TokenTipo::ParenCerrar,
                     "Se esperaba ')' después de los argumentos de BD.",
                 )?;
                 return Ok(Expresion::LlamadaFuncion {
@@ -211,10 +211,10 @@ impl Parser {
             });
         }
 
-        if self.coincide(TokenKind::Nuevo) {
+        if self.coincide(TokenTipo::Nuevo) {
             // nuevo como nombre de variable si NO sigue un Identificador (nombre de clase)
             let es_instanciacion = self.pos + 1 < self.tokens.len()
-                && matches!(&self.tokens[self.pos + 1].kind, TokenKind::Identificador(_));
+                && matches!(&self.tokens[self.pos + 1].kind, TokenTipo::Identificador(_));
             if es_instanciacion {
                 return self.parsear_instanciacion();
             }
@@ -227,7 +227,7 @@ impl Parser {
             });
         }
 
-        if self.coincide(TokenKind::Este) {
+        if self.coincide(TokenTipo::Este) {
             let (id_linea, id_columna) = (self.peek().linea, self.peek().columna);
             self.avanzar();
             let expr = Expresion::Identificador {
@@ -235,19 +235,19 @@ impl Parser {
                 linea: id_linea,
                 columna: id_columna,
             };
-            if self.coincide(TokenKind::Punto) {
+            if self.coincide(TokenTipo::Punto) {
                 return self.parsear_acceso_miembro(expr);
             }
             return Ok(expr);
         }
 
         // leer() function
-        if self.coincide(TokenKind::Leer) {
+        if self.coincide(TokenTipo::Leer) {
             self.avanzar();
-            self.esperar(TokenKind::ParenAbrir, "Se esperaba '(' después de 'leer'.")?;
+            self.esperar(TokenTipo::ParenAbrir, "Se esperaba '(' después de 'leer'.")?;
             let argumentos = self.parsear_argumentos()?;
             self.esperar(
-                TokenKind::ParenCerrar,
+                TokenTipo::ParenCerrar,
                 "Se esperaba ')' después de los argumentos de 'leer'.",
             )?;
             return Ok(Expresion::LlamadaFuncion {
@@ -257,20 +257,20 @@ impl Parser {
         }
 
         // coincidir (expr) { caso ... }
-        if self.coincide(TokenKind::Coincidir) {
+        if self.coincide(TokenTipo::Coincidir) {
             return self.parsear_coincidir();
         }
 
         // escribir() function
-        if self.coincide(TokenKind::Escribir) {
+        if self.coincide(TokenTipo::Escribir) {
             self.avanzar();
             self.esperar(
-                TokenKind::ParenAbrir,
+                TokenTipo::ParenAbrir,
                 "Se esperaba '(' después de 'escribir'.",
             )?;
             let argumentos = self.parsear_argumentos()?;
             self.esperar(
-                TokenKind::ParenCerrar,
+                TokenTipo::ParenCerrar,
                 "Se esperaba ')' después de los argumentos de 'escribir'.",
             )?;
             return Ok(Expresion::LlamadaFuncion {
@@ -280,41 +280,41 @@ impl Parser {
         }
 
         // si (cond) { ... } sino { ... } como expresión (layouts condicionales)
-        if self.coincide(TokenKind::Si) {
+        if self.coincide(TokenTipo::Si) {
             return self.parsear_si_expresion();
         }
 
         // hilo { ... } como expresión
-        if self.coincide(TokenKind::Hilo) {
+        if self.coincide(TokenTipo::Hilo) {
             self.avanzar();
-            self.esperar(TokenKind::LlaveAbrir, "Se esperaba '{' después de 'hilo'.")?;
+            self.esperar(TokenTipo::LlaveAbrir, "Se esperaba '{' después de 'hilo'.")?;
             let cuerpo = self.parsear_bloque()?;
             return Ok(Expresion::Hilo { cuerpo });
         }
 
         // canal() o canal(capacidad) como expresión
-        if self.coincide(TokenKind::Canal) {
+        if self.coincide(TokenTipo::Canal) {
             self.avanzar();
             let capacidad = self.parsear_canal_capacidad()?;
             return Ok(Expresion::CanalNuevo(capacidad));
         }
 
         // `resultado` - valor de retorno en postcondiciones (Design by Contract)
-        if self.coincide(TokenKind::ResultadoKw) {
+        if self.coincide(TokenTipo::ResultadoKw) {
             self.avanzar();
             return Ok(Expresion::Resultado);
         }
 
         // `anterior(expr)` - valor anterior en postcondiciones (Design by Contract)
-        if self.coincide(TokenKind::Anterior) {
+        if self.coincide(TokenTipo::Anterior) {
             self.avanzar();
             self.esperar(
-                TokenKind::ParenAbrir,
+                TokenTipo::ParenAbrir,
                 "Se esperaba '(' después de 'anterior'",
             )?;
             let expr = self.parsear_expresion()?;
             self.esperar(
-                TokenKind::ParenCerrar,
+                TokenTipo::ParenCerrar,
                 "Se esperaba ')' después de la expresión en 'anterior'",
             )?;
             return Ok(Expresion::Anterior(Box::new(expr)));
@@ -323,40 +323,40 @@ impl Parser {
         // Palabras clave que pueden usarse como identificadores en expresiones
         // (soft keywords: son keywords solo en contextos específicos)
         let soft_keywords = [
-            TokenKind::Otro,
-            TokenKind::Tiempo,
-            TokenKind::Implementa,
-            TokenKind::Donde,
-            TokenKind::Para,
-            TokenKind::Caso,
-            TokenKind::Seleccionar,
-            TokenKind::Retornar,
-            TokenKind::Importar,
-            TokenKind::Hilo,
-            TokenKind::Canal,
-            TokenKind::Tipo,
-            TokenKind::Funcion,
-            TokenKind::Clase,
-            TokenKind::Rasgo,
-            TokenKind::Externo,
-            TokenKind::Prestado,
-            TokenKind::Constructor,
-            TokenKind::Coincidir,
-            TokenKind::Repetir,
-            TokenKind::Mientras,
-            TokenKind::Variable,
-            TokenKind::Constante,
-            TokenKind::Nuevo,
-            TokenKind::Nulo,
-            TokenKind::Verdadero,
-            TokenKind::Falso,
-            TokenKind::Este,
-            TokenKind::Escribir,
-            TokenKind::Leer,
-            TokenKind::BD,
-            TokenKind::Enviar,
-            TokenKind::Recibir,
-            TokenKind::Unir,
+            TokenTipo::Otro,
+            TokenTipo::Tiempo,
+            TokenTipo::Implementa,
+            TokenTipo::Donde,
+            TokenTipo::Para,
+            TokenTipo::Caso,
+            TokenTipo::Seleccionar,
+            TokenTipo::Retornar,
+            TokenTipo::Importar,
+            TokenTipo::Hilo,
+            TokenTipo::Canal,
+            TokenTipo::Tipo,
+            TokenTipo::Funcion,
+            TokenTipo::Clase,
+            TokenTipo::Rasgo,
+            TokenTipo::Externo,
+            TokenTipo::Prestado,
+            TokenTipo::Constructor,
+            TokenTipo::Coincidir,
+            TokenTipo::Repetir,
+            TokenTipo::Mientras,
+            TokenTipo::Variable,
+            TokenTipo::Constante,
+            TokenTipo::Nuevo,
+            TokenTipo::Nulo,
+            TokenTipo::Verdadero,
+            TokenTipo::Falso,
+            TokenTipo::Este,
+            TokenTipo::Escribir,
+            TokenTipo::Leer,
+            TokenTipo::BD,
+            TokenTipo::Enviar,
+            TokenTipo::Recibir,
+            TokenTipo::Unir,
         ];
         for kw in &soft_keywords {
             if self.coincide(kw.clone()) {
@@ -392,29 +392,29 @@ impl Parser {
         }
         // `->` después de un texto es la flecha de un `caso`, no una
         // interpolación: sin esto `caso "hola" -> { … }` rompía el match.
-        if matches!(self.peek().kind, TokenKind::Menos)
+        if matches!(self.peek().kind, TokenTipo::Menos)
             && self
                 .peek_siguiente()
-                .map(|t| matches!(t.kind, TokenKind::Mayor))
+                .map(|t| matches!(t.kind, TokenTipo::Mayor))
                 .unwrap_or(false)
         {
             return false;
         }
         matches!(
             &self.peek().kind,
-            TokenKind::Identificador(_)
-                | TokenKind::Numero(_)
-                | TokenKind::Decimal { .. }
-                | TokenKind::LiteralExacto(_, _)
-                | TokenKind::Caracter(_)
-                | TokenKind::ParenAbrir
-                | TokenKind::Menos
-                | TokenKind::No
-                | TokenKind::Verdadero
-                | TokenKind::Falso
-                | TokenKind::Nulo
-                | TokenKind::Este
-                | TokenKind::Texto(_)
+            TokenTipo::Identificador(_)
+                | TokenTipo::Numero(_)
+                | TokenTipo::Decimal { .. }
+                | TokenTipo::LiteralExacto(_, _)
+                | TokenTipo::Caracter(_)
+                | TokenTipo::ParenAbrir
+                | TokenTipo::Menos
+                | TokenTipo::No
+                | TokenTipo::Verdadero
+                | TokenTipo::Falso
+                | TokenTipo::Nulo
+                | TokenTipo::Este
+                | TokenTipo::Texto(_)
         )
     }
 
@@ -439,8 +439,8 @@ impl Parser {
             };
 
             // Si el siguiente token es otro Texto, concatenarlo también
-            if self.coincide(TokenKind::Texto(String::new())) {
-                if let TokenKind::Texto(ref s) = self.peek().kind {
+            if self.coincide(TokenTipo::Texto(String::new())) {
+                if let TokenTipo::Texto(ref s) = self.peek().kind {
                     let s = s.clone();
                     self.avanzar();
                     expr = Expresion::Binaria {
@@ -472,13 +472,13 @@ impl Parser {
     pub(crate) fn parsear_postfijo(&mut self, expr: Expresion) -> Result<Expresion, ErrorForja> {
         let mut expr = expr;
         loop {
-            if self.coincide(TokenKind::Punto) {
+            if self.coincide(TokenTipo::Punto) {
                 expr = self.parsear_acceso_miembro(expr)?;
-            } else if self.coincide(TokenKind::ParenAbrir) {
+            } else if self.coincide(TokenTipo::ParenAbrir) {
                 self.avanzar();
                 let argumentos = self.parsear_argumentos()?;
                 self.esperar(
-                    TokenKind::ParenCerrar,
+                    TokenTipo::ParenCerrar,
                     "Se esperaba ')' después de los argumentos.",
                 )?;
                 if let Expresion::Identificador { nombre, .. } = expr {
@@ -489,9 +489,9 @@ impl Parser {
                         argumentos,
                     };
                 }
-            } else if self.coincide(TokenKind::CorcheteAbrir) {
+            } else if self.coincide(TokenTipo::CorcheteAbrir) {
                 expr = self.parsear_index(expr)?;
-            } else if self.coincide(TokenKind::Interrogacion) && !self.hay_dos_puntos_adelante() {
+            } else if self.coincide(TokenTipo::Interrogacion) && !self.hay_dos_puntos_adelante() {
                 self.avanzar(); // consumir ? (operador postfix Try)
                 expr = Expresion::Try(Box::new(expr));
             } else {
@@ -509,34 +509,34 @@ impl Parser {
         let mut depth_llave = 0;
         while idx < self.tokens.len() {
             match &self.tokens[idx].kind {
-                TokenKind::PuntoComa | TokenKind::EOF => break,
-                TokenKind::DosPuntos
+                TokenTipo::PuntoComa | TokenTipo::EOF => break,
+                TokenTipo::DosPuntos
                     if depth_paren == 0 && depth_corchete == 0 && depth_llave == 0 =>
                 {
                     return true;
                 }
-                TokenKind::ParenAbrir => depth_paren += 1,
-                TokenKind::ParenCerrar => {
+                TokenTipo::ParenAbrir => depth_paren += 1,
+                TokenTipo::ParenCerrar => {
                     if depth_paren == 0 {
                         break;
                     }
                     depth_paren -= 1;
                 }
-                TokenKind::CorcheteAbrir => depth_corchete += 1,
-                TokenKind::CorcheteCerrar => {
+                TokenTipo::CorcheteAbrir => depth_corchete += 1,
+                TokenTipo::CorcheteCerrar => {
                     if depth_corchete == 0 {
                         break;
                     }
                     depth_corchete -= 1;
                 }
-                TokenKind::LlaveAbrir => depth_llave += 1,
-                TokenKind::LlaveCerrar => {
+                TokenTipo::LlaveAbrir => depth_llave += 1,
+                TokenTipo::LlaveCerrar => {
                     if depth_llave == 0 {
                         break;
                     }
                     depth_llave -= 1;
                 }
-                TokenKind::Coma if depth_paren == 0 && depth_corchete == 0 && depth_llave == 0 => {
+                TokenTipo::Coma if depth_paren == 0 && depth_corchete == 0 && depth_llave == 0 => {
                     break;
                 }
                 _ => {}
@@ -551,7 +551,7 @@ impl Parser {
         self.avanzar(); // consume [
         let indice = self.parsear_expresion()?;
         self.esperar(
-            TokenKind::CorcheteCerrar,
+            TokenTipo::CorcheteCerrar,
             "Se esperaba ']' después del índice.",
         )?;
         Ok(Expresion::Index {
@@ -567,10 +567,10 @@ impl Parser {
     ) -> Result<Expresion, ErrorForja> {
         // Saltar parámetros genéricos <Tipo> en llamadas a función: ninguno<Entero>()
         // Verificar si < va seguido de un identificador tipo y >
-        if self.coincide(TokenKind::Menor) && self.pos + 3 < self.tokens.len() {
+        if self.coincide(TokenTipo::Menor) && self.pos + 3 < self.tokens.len() {
             let puede_ser_generico =
-                matches!(&self.tokens[self.pos + 1].kind, TokenKind::Identificador(_))
-                    && matches!(&self.tokens[self.pos + 2].kind, TokenKind::Mayor);
+                matches!(&self.tokens[self.pos + 1].kind, TokenTipo::Identificador(_))
+                    && matches!(&self.tokens[self.pos + 2].kind, TokenTipo::Mayor);
             if puede_ser_generico {
                 self.avanzar(); // consumir <
                 self.avanzar(); // consumir Tipo
@@ -578,11 +578,11 @@ impl Parser {
             }
         }
 
-        if self.coincide(TokenKind::ParenAbrir) {
+        if self.coincide(TokenTipo::ParenAbrir) {
             self.avanzar();
             let argumentos = self.parsear_argumentos()?;
             self.esperar(
-                TokenKind::ParenCerrar,
+                TokenTipo::ParenCerrar,
                 "Se esperaba ')' después de los argumentos.",
             )?;
 
@@ -598,7 +598,7 @@ impl Parser {
             });
         }
 
-        if self.coincide(TokenKind::Punto) {
+        if self.coincide(TokenTipo::Punto) {
             return self.parsear_acceso_miembro(expr);
         }
 
@@ -615,11 +615,11 @@ impl Parser {
             self.esperar_identificador("Se esperaba un nombre de miembro después de '.'.")?;
 
         // Si sigue (, es llamada a método
-        if self.coincide(TokenKind::ParenAbrir) {
+        if self.coincide(TokenTipo::ParenAbrir) {
             self.avanzar();
             let argumentos = self.parsear_argumentos()?;
             self.esperar(
-                TokenKind::ParenCerrar,
+                TokenTipo::ParenCerrar,
                 "Se esperaba ')' después de los argumentos.",
             )?;
 
@@ -637,7 +637,7 @@ impl Parser {
         };
 
         // Puede haber acceso encadenado (obj.campo.subcampo)
-        if self.coincide(TokenKind::Punto) {
+        if self.coincide(TokenTipo::Punto) {
             return self.parsear_acceso_miembro(expr);
         }
 
@@ -652,16 +652,16 @@ impl Parser {
             self.esperar_identificador("Se esperaba un nombre de clase después de 'nuevo'.")?;
 
         // Consumir opcionalmente parámetros genéricos: <Tipo, ...>
-        if self.coincide(TokenKind::Menor) {
+        if self.coincide(TokenTipo::Menor) {
             self.avanzar(); // consumir <
             let mut depth = 1;
             while depth > 0 && !self.es_eof() {
                 match self.peek().kind {
-                    TokenKind::Mayor => {
+                    TokenTipo::Mayor => {
                         self.avanzar();
                         depth -= 1;
                     }
-                    TokenKind::Menor => {
+                    TokenTipo::Menor => {
                         self.avanzar();
                         depth += 1;
                     }
@@ -672,18 +672,18 @@ impl Parser {
             }
         }
 
-        if self.coincide(TokenKind::LlaveAbrir) {
+        if self.coincide(TokenTipo::LlaveAbrir) {
             self.avanzar(); // consume '{'
             let mut pares = Vec::new();
-            if !self.coincide(TokenKind::LlaveCerrar) {
+            if !self.coincide(TokenTipo::LlaveCerrar) {
                 loop {
                     let campo = self.esperar_identificador("Se esperaba nombre de campo")?;
-                    self.esperar(TokenKind::DosPuntos, "Se esperaba ':' después del campo")?;
+                    self.esperar(TokenTipo::DosPuntos, "Se esperaba ':' después del campo")?;
                     let val = self.parsear_expresion()?;
                     pares.push((Expresion::LiteralTexto(campo), val));
-                    if self.coincide(TokenKind::Coma) {
+                    if self.coincide(TokenTipo::Coma) {
                         self.avanzar();
-                        if self.coincide(TokenKind::LlaveCerrar) {
+                        if self.coincide(TokenTipo::LlaveCerrar) {
                             break;
                         }
                     } else {
@@ -692,7 +692,7 @@ impl Parser {
                 }
             }
             self.esperar(
-                TokenKind::LlaveCerrar,
+                TokenTipo::LlaveCerrar,
                 "Se esperaba '}' al cerrar struct-literal",
             )?;
             return Ok(Expresion::Instanciacion {
@@ -702,7 +702,7 @@ impl Parser {
         }
 
         // `nuevo Auto` sin paréntesis = constructor sin argumentos.
-        if !self.coincide(TokenKind::ParenAbrir) {
+        if !self.coincide(TokenTipo::ParenAbrir) {
             return Ok(Expresion::Instanciacion {
                 clase,
                 argumentos: Vec::new(),
@@ -711,7 +711,7 @@ impl Parser {
         self.avanzar(); // consume '('
         let argumentos = self.parsear_argumentos()?;
         self.esperar(
-            TokenKind::ParenCerrar,
+            TokenTipo::ParenCerrar,
             "Se esperaba ')' después de los argumentos.",
         )?;
 
@@ -723,12 +723,12 @@ impl Parser {
         self.avanzar(); // consume '['
         let mut elementos = Vec::new();
 
-        if !self.coincide(TokenKind::CorcheteCerrar) {
+        if !self.coincide(TokenTipo::CorcheteCerrar) {
             loop {
                 elementos.push(self.parsear_expresion()?);
-                if self.coincide(TokenKind::Coma) {
+                if self.coincide(TokenTipo::Coma) {
                     self.avanzar();
-                    if self.coincide(TokenKind::CorcheteCerrar) {
+                    if self.coincide(TokenTipo::CorcheteCerrar) {
                         break;
                     }
                 } else {
@@ -738,7 +738,7 @@ impl Parser {
         }
 
         self.esperar(
-            TokenKind::CorcheteCerrar,
+            TokenTipo::CorcheteCerrar,
             "Se esperaba ']' para cerrar el arreglo.",
         )?;
         Ok(Expresion::Arreglo(elementos))
@@ -749,17 +749,17 @@ impl Parser {
         self.avanzar(); // consume '{'
         let mut pares = Vec::new();
 
-        if !self.coincide(TokenKind::LlaveCerrar) {
+        if !self.coincide(TokenTipo::LlaveCerrar) {
             loop {
                 // {clave = valor} (estilo Lua) o {clave: valor}: si el primer
                 // token es un identificador y lo sigue '=' o ':', la clave es
                 // el texto de ese identificador.
-                let clave_sin_comillas = matches!(self.peek().kind, TokenKind::Identificador(_))
+                let clave_sin_comillas = matches!(self.peek().kind, TokenTipo::Identificador(_))
                     && {
                         let saved = self.pos;
                         self.avanzar();
                         let es_separador =
-                            self.coincide(TokenKind::Igual) || self.coincide(TokenKind::DosPuntos);
+                            self.coincide(TokenTipo::Igual) || self.coincide(TokenTipo::DosPuntos);
                         self.pos = saved; // restaurar
                         es_separador
                     };
@@ -767,7 +767,7 @@ impl Parser {
                 if clave_sin_comillas {
                     self.avanzar(); // consumir identificador
                     let nombre =
-                        if let TokenKind::Identificador(n) = &self.tokens[self.pos - 1].kind {
+                        if let TokenTipo::Identificador(n) = &self.tokens[self.pos - 1].kind {
                             n.clone()
                         } else {
                             String::new()
@@ -779,16 +779,16 @@ impl Parser {
                     // Sintaxis normal: {"clave": valor} o {expresion: valor}
                     let clave = self.parsear_expresion()?;
                     self.esperar(
-                        TokenKind::DosPuntos,
+                        TokenTipo::DosPuntos,
                         "Se esperaba ':' o '=' después de la clave del mapa.",
                     )?;
                     let valor = self.parsear_expresion()?;
                     pares.push((clave, valor));
                 }
 
-                if self.coincide(TokenKind::Coma) {
+                if self.coincide(TokenTipo::Coma) {
                     self.avanzar();
-                    if self.coincide(TokenKind::LlaveCerrar) {
+                    if self.coincide(TokenTipo::LlaveCerrar) {
                         break;
                     }
                 } else {
@@ -798,7 +798,7 @@ impl Parser {
         }
 
         self.esperar(
-            TokenKind::LlaveCerrar,
+            TokenTipo::LlaveCerrar,
             "Se esperaba '}' para cerrar el mapa.",
         )?;
         Ok(Expresion::Mapa(pares))
@@ -808,15 +808,15 @@ impl Parser {
     pub(crate) fn parsear_argumentos(&mut self) -> Result<Vec<Expresion>, ErrorForja> {
         let mut argumentos = Vec::new();
 
-        if self.coincide(TokenKind::ParenCerrar) {
+        if self.coincide(TokenTipo::ParenCerrar) {
             return Ok(argumentos);
         }
 
         loop {
             argumentos.push(self.parsear_expresion()?);
-            if self.coincide(TokenKind::Coma) {
+            if self.coincide(TokenTipo::Coma) {
                 self.avanzar();
-                if self.coincide(TokenKind::ParenCerrar) {
+                if self.coincide(TokenTipo::ParenCerrar) {
                     break;
                 }
             } else {

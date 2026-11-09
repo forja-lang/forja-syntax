@@ -16,18 +16,18 @@ impl Parser {
     ) -> Result<Option<Declaracion>, ErrorForja> {
         // CASO 1: nombre(args) — llamada a función simple (sin encadenamiento)
         // Debe devolverse como Declaracion::LlamadaFuncion (sin Pop, manejado por el compilador)
-        if self.coincide(TokenKind::ParenAbrir) {
+        if self.coincide(TokenTipo::ParenAbrir) {
             self.avanzar();
             let argumentos = self.parsear_argumentos()?;
             self.esperar(
-                TokenKind::ParenCerrar,
+                TokenTipo::ParenCerrar,
                 "Se esperaba ')' después de los argumentos.",
             )?;
             return Ok(Some(Declaracion::LlamadaFuncion { nombre, argumentos }));
         }
 
         // CASO 2: nombre = expr  (asignación simple)
-        if self.coincide(TokenKind::Igual) {
+        if self.coincide(TokenTipo::Igual) {
             self.avanzar();
             let valor = self.parsear_expresion()?;
             return Ok(Some(Declaracion::Asignacion {
@@ -58,16 +58,16 @@ impl Parser {
         }
 
         // CASO 3: nombre[índice] o nombre[índice] = expr (acceso/asignación por índice)
-        if self.coincide(TokenKind::CorcheteAbrir) {
+        if self.coincide(TokenTipo::CorcheteAbrir) {
             self.avanzar(); // consume [
             let indice = self.parsear_expresion()?;
             self.esperar(
-                TokenKind::CorcheteCerrar,
+                TokenTipo::CorcheteCerrar,
                 "Se esperaba ']' después del índice.",
             )?;
 
             // nombre[índice] = valor → AsignacionIndex (guarda el array modificado)
-            if self.coincide(TokenKind::Igual) {
+            if self.coincide(TokenTipo::Igual) {
                 self.avanzar();
                 let valor = self.parsear_expresion()?;
                 return Ok(Some(Declaracion::AsignacionIndex {
@@ -113,11 +113,11 @@ impl Parser {
             // Bucle para [índice][índice]... y .miembro etc.
             loop {
                 // nombre[índice][índice]...
-                if self.coincide(TokenKind::CorcheteAbrir) {
+                if self.coincide(TokenTipo::CorcheteAbrir) {
                     self.avanzar();
                     let indice2 = self.parsear_expresion()?;
                     self.esperar(
-                        TokenKind::CorcheteCerrar,
+                        TokenTipo::CorcheteCerrar,
                         "Se esperaba ']' después del índice.",
                     )?;
                     expr = Expresion::Index {
@@ -128,7 +128,7 @@ impl Parser {
                     // así que se escribe en el arreglo interno: `ArraySet` sobre
                     // el `Index` exterior. Antes la asignación se descartaba en
                     // silencio (las matrices 2D de los ejemplos no se llenaban).
-                    if self.coincide(TokenKind::Igual) {
+                    if self.coincide(TokenTipo::Igual) {
                         self.avanzar();
                         let valor = self.parsear_expresion()?;
                         return Ok(Some(Declaracion::Expresion(Expresion::ArraySet {
@@ -151,17 +151,17 @@ impl Parser {
                 }
 
                 // nombre[índice].miembro o nombre[índice].metodo()
-                if self.coincide(TokenKind::Punto) {
+                if self.coincide(TokenTipo::Punto) {
                     self.avanzar();
                     let miembro = self.esperar_identificador(
                         "Se esperaba un nombre de miembro después de '.'.",
                     )?;
                     nombre_compuesto = format!("{}.{}", nombre_compuesto, miembro);
-                    if self.coincide(TokenKind::ParenAbrir) {
+                    if self.coincide(TokenTipo::ParenAbrir) {
                         self.avanzar();
                         let argumentos = self.parsear_argumentos()?;
                         self.esperar(
-                            TokenKind::ParenCerrar,
+                            TokenTipo::ParenCerrar,
                             "Se esperaba ')' después de los argumentos.",
                         )?;
                         // `a[i].metodo(args)`: se conserva la estructura (el
@@ -191,7 +191,7 @@ impl Parser {
         }
 
         // CASO 4: nombre.miembro, nombre.miembro(), nombre.miembro[índice] = valor (acceso a miembro)
-        if self.coincide(TokenKind::Punto) {
+        if self.coincide(TokenTipo::Punto) {
             self.avanzar();
             let miembro =
                 self.esperar_identificador("Se esperaba un nombre de miembro después de '.'.")?;
@@ -199,7 +199,7 @@ impl Parser {
             let mut nombre_compuesto = format!("{}.{}", nombre, miembro);
 
             // nombre.miembro = valor (asignación a campo)
-            if self.coincide(TokenKind::Igual) {
+            if self.coincide(TokenTipo::Igual) {
                 self.avanzar();
                 let valor = self.parsear_expresion()?;
                 return Ok(Some(Declaracion::Expresion(Expresion::AsignacionCampo {
@@ -233,11 +233,11 @@ impl Parser {
             }
 
             // nombre.miembro(args) - llamada a método
-            if self.coincide(TokenKind::ParenAbrir) {
+            if self.coincide(TokenTipo::ParenAbrir) {
                 self.avanzar();
                 let argumentos = self.parsear_argumentos()?;
                 self.esperar(
-                    TokenKind::ParenCerrar,
+                    TokenTipo::ParenCerrar,
                     "Se esperaba ')' después de los argumentos.",
                 )?;
                 // Devolver como Declaracion::LlamadaFuncion (sin Pop extra)
@@ -248,11 +248,11 @@ impl Parser {
             }
 
             // nombre.miembro[índice] o nombre.miembro[índice] = valor
-            if self.coincide(TokenKind::CorcheteAbrir) {
+            if self.coincide(TokenTipo::CorcheteAbrir) {
                 self.avanzar();
                 let indice = self.parsear_expresion()?;
                 self.esperar(
-                    TokenKind::CorcheteCerrar,
+                    TokenTipo::CorcheteCerrar,
                     "Se esperaba ']' después del índice.",
                 )?;
 
@@ -279,7 +279,7 @@ impl Parser {
                 }
 
                 // nombre.miembro[índice] = valor
-                if self.coincide(TokenKind::Igual) {
+                if self.coincide(TokenTipo::Igual) {
                     self.avanzar();
                     let valor = self.parsear_expresion()?;
                     return Ok(Some(Declaracion::Expresion(Expresion::ArraySet {
@@ -310,14 +310,14 @@ impl Parser {
 
                 // Bucle para encadenar nombre.miembro[índice][índice2]...
                 loop {
-                    if self.coincide(TokenKind::CorcheteAbrir) {
+                    if self.coincide(TokenTipo::CorcheteAbrir) {
                         self.avanzar();
                         let indice2 = self.parsear_expresion()?;
                         self.esperar(
-                            TokenKind::CorcheteCerrar,
+                            TokenTipo::CorcheteCerrar,
                             "Se esperaba ']' después del índice.",
                         )?;
-                        if self.coincide(TokenKind::Igual) {
+                        if self.coincide(TokenTipo::Igual) {
                             self.avanzar();
                             let valor = self.parsear_expresion()?;
                             // Se aplican **los dos** índices: antes se perdía el
@@ -368,16 +368,16 @@ impl Parser {
                     objeto: Box::new(expr),
                     indice: Box::new(indice),
                 };
-                while self.coincide(TokenKind::Punto) {
+                while self.coincide(TokenTipo::Punto) {
                     self.avanzar();
                     let m2 = self.esperar_identificador(
                         "Se esperaba un nombre de miembro después de '.'.",
                     )?;
-                    if self.coincide(TokenKind::ParenAbrir) {
+                    if self.coincide(TokenTipo::ParenAbrir) {
                         self.avanzar();
                         let argumentos = self.parsear_argumentos()?;
                         self.esperar(
-                            TokenKind::ParenCerrar,
+                            TokenTipo::ParenCerrar,
                             "Se esperaba ')' después de los argumentos.",
                         )?;
                         base = Expresion::LlamadaMetodo {
@@ -406,17 +406,17 @@ impl Parser {
             };
             // Encadenar más .miembro
             loop {
-                if self.coincide(TokenKind::Punto) {
+                if self.coincide(TokenTipo::Punto) {
                     self.avanzar();
                     let m2 = self.esperar_identificador(
                         "Se esperaba un nombre de miembro después de '.'.",
                     )?;
                     nombre_compuesto = format!("{}.{}", nombre_compuesto, m2);
-                    if self.coincide(TokenKind::ParenAbrir) {
+                    if self.coincide(TokenTipo::ParenAbrir) {
                         self.avanzar();
                         let argumentos = self.parsear_argumentos()?;
                         self.esperar(
-                            TokenKind::ParenCerrar,
+                            TokenTipo::ParenCerrar,
                             "Se esperaba ')' después de los argumentos.",
                         )?;
                         return Ok(Some(Declaracion::LlamadaFuncion {
@@ -455,11 +455,11 @@ impl Parser {
     /// aritmético equivalente (`+=` → `+`, etc.). Si no hay, no consume nada.
     pub(crate) fn tomar_operador_compuesto(&mut self) -> Option<Operador> {
         let operador = match self.peek().kind {
-            TokenKind::MasIgual => Operador::Suma,
-            TokenKind::MenosIgual => Operador::Resta,
-            TokenKind::PorIgual => Operador::Multiplicacion,
-            TokenKind::DivididoIgual => Operador::Division,
-            TokenKind::PorcentajeIgual => Operador::Modulo,
+            TokenTipo::MasIgual => Operador::Suma,
+            TokenTipo::MenosIgual => Operador::Resta,
+            TokenTipo::PorIgual => Operador::Multiplicacion,
+            TokenTipo::DivididoIgual => Operador::Division,
+            TokenTipo::PorcentajeIgual => Operador::Modulo,
             _ => return None,
         };
         self.avanzar();
@@ -472,7 +472,7 @@ impl Parser {
     pub(crate) fn parsear_expresion_asignacion(&mut self) -> Result<Expresion, ErrorForja> {
         let expr = self.parsear_expresion_ternario()?;
         let compuesto = self.tomar_operador_compuesto();
-        if compuesto.is_none() && !self.coincide(TokenKind::Igual) {
+        if compuesto.is_none() && !self.coincide(TokenTipo::Igual) {
             return Ok(expr);
         }
         let valor = if let Some(operador) = compuesto {
@@ -534,11 +534,11 @@ impl Parser {
     /// Expresiones ternarias: cond ? verdadero : falso
     pub(crate) fn parsear_expresion_ternario(&mut self) -> Result<Expresion, ErrorForja> {
         let cond = self.parsear_expresion_logica()?;
-        if self.coincide(TokenKind::Interrogacion) {
+        if self.coincide(TokenTipo::Interrogacion) {
             self.avanzar(); // consumir ?
             let si_verdadero = self.parsear_expresion()?;
             self.esperar(
-                TokenKind::DosPuntos,
+                TokenTipo::DosPuntos,
                 "Se esperaba ':' en la expresión ternaria (condición ? verdadero : falso).",
             )?;
             let si_falso = self.parsear_expresion_ternario()?;
@@ -558,7 +558,7 @@ impl Parser {
     /// línea que el operando anterior: así `x = 5` seguido de una línea
     /// `y = 10` no se confunde con un `y` lógico.
     pub(crate) fn coincide_operador_palabra(&self, palabra: &str) -> bool {
-        matches!(&self.peek().kind, TokenKind::Identificador(n) if n == palabra)
+        matches!(&self.peek().kind, TokenTipo::Identificador(n) if n == palabra)
             && self.pos > 0
             && self.tokens[self.pos - 1].linea == self.peek().linea
     }
@@ -566,7 +566,7 @@ impl Parser {
     /// Expresiones lógicas: || (O)
     pub(crate) fn parsear_expresion_logica(&mut self) -> Result<Expresion, ErrorForja> {
         let mut expr = self.parsear_expresion_y()?;
-        while self.coincide(TokenKind::O) || self.coincide_operador_palabra("o") {
+        while self.coincide(TokenTipo::O) || self.coincide_operador_palabra("o") {
             let operador = Operador::O;
             self.avanzar();
             let derecha = self.parsear_expresion_y()?;
@@ -582,7 +582,7 @@ impl Parser {
     /// Expresiones lógicas: && (Y)
     pub(crate) fn parsear_expresion_y(&mut self) -> Result<Expresion, ErrorForja> {
         let mut expr = self.parsear_expresion_igualdad()?;
-        while self.coincide(TokenKind::Y) || self.coincide_operador_palabra("y") {
+        while self.coincide(TokenTipo::Y) || self.coincide_operador_palabra("y") {
             let operador = Operador::Y;
             self.avanzar();
             let derecha = self.parsear_expresion_igualdad()?;
@@ -598,8 +598,8 @@ impl Parser {
     /// Expresiones de igualdad: ==, !=
     pub(crate) fn parsear_expresion_igualdad(&mut self) -> Result<Expresion, ErrorForja> {
         let mut expr = self.parsear_expresion_relacional()?;
-        while self.coincide(TokenKind::IgualIgual) || self.coincide(TokenKind::Diferente) {
-            let operador = if self.coincide(TokenKind::IgualIgual) {
+        while self.coincide(TokenTipo::IgualIgual) || self.coincide(TokenTipo::Diferente) {
+            let operador = if self.coincide(TokenTipo::IgualIgual) {
                 self.avanzar();
                 Operador::IgualIgual
             } else {
@@ -619,25 +619,25 @@ impl Parser {
     /// Expresiones relacionales: >, <, >=, <=
     pub(crate) fn parsear_expresion_relacional(&mut self) -> Result<Expresion, ErrorForja> {
         let mut expr = self.parsear_expresion_aditiva()?;
-        while self.coincide(TokenKind::Mayor)
-            || self.coincide(TokenKind::Menor)
-            || self.coincide(TokenKind::MayorIgual)
-            || self.coincide(TokenKind::MenorIgual)
+        while self.coincide(TokenTipo::Mayor)
+            || self.coincide(TokenTipo::Menor)
+            || self.coincide(TokenTipo::MayorIgual)
+            || self.coincide(TokenTipo::MenorIgual)
         {
             let operador = match self.peek().kind {
-                TokenKind::Mayor => {
+                TokenTipo::Mayor => {
                     self.avanzar();
                     Operador::Mayor
                 }
-                TokenKind::Menor => {
+                TokenTipo::Menor => {
                     self.avanzar();
                     Operador::Menor
                 }
-                TokenKind::MayorIgual => {
+                TokenTipo::MayorIgual => {
                     self.avanzar();
                     Operador::MayorIgual
                 }
-                TokenKind::MenorIgual => {
+                TokenTipo::MenorIgual => {
                     self.avanzar();
                     Operador::MenorIgual
                 }
@@ -656,8 +656,8 @@ impl Parser {
     /// Expresiones aditivas: +, -
     pub(crate) fn parsear_expresion_aditiva(&mut self) -> Result<Expresion, ErrorForja> {
         let mut expr = self.parsear_expresion_multiplicativa()?;
-        while self.coincide(TokenKind::Mas) || self.coincide(TokenKind::Menos) {
-            let operador = if self.coincide(TokenKind::Mas) {
+        while self.coincide(TokenTipo::Mas) || self.coincide(TokenTipo::Menos) {
+            let operador = if self.coincide(TokenTipo::Mas) {
                 self.avanzar();
                 Operador::Suma
             } else {
@@ -677,14 +677,14 @@ impl Parser {
     /// Expresiones multiplicativas: *, /, %
     pub(crate) fn parsear_expresion_multiplicativa(&mut self) -> Result<Expresion, ErrorForja> {
         let mut expr = self.parsear_expresion_unaria()?;
-        while self.coincide(TokenKind::Por)
-            || self.coincide(TokenKind::Dividido)
-            || self.coincide(TokenKind::Porcentaje)
+        while self.coincide(TokenTipo::Por)
+            || self.coincide(TokenTipo::Dividido)
+            || self.coincide(TokenTipo::Porcentaje)
         {
-            let operador = if self.coincide(TokenKind::Por) {
+            let operador = if self.coincide(TokenTipo::Por) {
                 self.avanzar();
                 Operador::Multiplicacion
-            } else if self.coincide(TokenKind::Porcentaje) {
+            } else if self.coincide(TokenTipo::Porcentaje) {
                 self.avanzar();
                 Operador::Modulo
             } else {
@@ -703,7 +703,7 @@ impl Parser {
 
     /// Expresiones unarias: !expr, -expr, &expr
     pub(crate) fn parsear_expresion_unaria(&mut self) -> Result<Expresion, ErrorForja> {
-        if self.coincide(TokenKind::No) {
+        if self.coincide(TokenTipo::No) {
             self.avanzar();
             let expr = self.parsear_expresion_unaria()?;
             return Ok(Expresion::Unaria {
@@ -712,13 +712,13 @@ impl Parser {
             });
         }
 
-        if self.coincide(TokenKind::Menos) {
+        if self.coincide(TokenTipo::Menos) {
             // Podría ser un número negativo o resta unaria
             let _col = self.columna_actual();
             self.avanzar();
             // Si sigue un número, crear literal negativo
-            if self.coincide(TokenKind::Numero(i64::MIN)) {
-                if let TokenKind::Numero(n) = self.peek().kind {
+            if self.coincide(TokenTipo::Numero(i64::MIN)) {
+                if let TokenTipo::Numero(n) = self.peek().kind {
                     self.avanzar();
                     return Ok(Expresion::LiteralNumero(-n));
                 }
@@ -730,9 +730,9 @@ impl Parser {
             });
         }
 
-        if self.coincide(TokenKind::Amp) {
+        if self.coincide(TokenTipo::Amp) {
             self.avanzar();
-            let mutable = self.coincide(TokenKind::Mut);
+            let mutable = self.coincide(TokenTipo::Mut);
             if mutable {
                 self.avanzar();
             }

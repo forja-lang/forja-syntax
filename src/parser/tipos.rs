@@ -10,27 +10,27 @@ impl Parser {
     pub(crate) fn parsear_tipo_interno(&mut self) -> Result<Tipo, ErrorForja> {
         let token = self.peek().clone();
         match token.kind {
-            TokenKind::TipoEntero => {
+            TokenTipo::TipoEntero => {
                 self.avanzar();
                 Ok(Tipo::Entero)
             }
-            TokenKind::TipoDecimal => {
+            TokenTipo::TipoDecimal => {
                 self.avanzar();
                 Ok(Tipo::Decimal)
             }
-            TokenKind::TipoTexto => {
+            TokenTipo::TipoTexto => {
                 self.avanzar();
                 Ok(Tipo::Texto)
             }
-            TokenKind::TipoBooleano => {
+            TokenTipo::TipoBooleano => {
                 self.avanzar();
                 Ok(Tipo::Booleano)
             }
-            TokenKind::TipoExacto => {
+            TokenTipo::TipoExacto => {
                 self.avanzar();
                 Ok(Tipo::Exacto)
             }
-            TokenKind::Identificador(s) => {
+            TokenTipo::Identificador(s) => {
                 let nombre = s.clone();
                 self.avanzar();
 
@@ -39,11 +39,11 @@ impl Parser {
                 let es_parametro_tipo = self.genericos.iter().any(|g| g == &nombre);
 
                 // Verificar si sigue < para tipos genéricos: Nombre<T> o Nombre<T, E>
-                if self.coincide(TokenKind::Menor) {
+                if self.coincide(TokenTipo::Menor) {
                     self.avanzar(); // consumir <
                     let tipo_params = self.parsear_lista_tipos()?;
                     self.esperar(
-                        TokenKind::Mayor,
+                        TokenTipo::Mayor,
                         "Se esperaba '>' para cerrar el tipo genérico.",
                     )?;
 
@@ -76,17 +76,17 @@ impl Parser {
                     Ok(tipo)
                 }
             }
-            TokenKind::ParenAbrir => {
+            TokenTipo::ParenAbrir => {
                 // Tipo tupla: (Tipo1, Tipo2, ...) → consumir y retornar Clase("auto")
                 self.avanzar(); // consumir (
-                while !self.coincide(TokenKind::ParenCerrar) && !self.es_eof() {
+                while !self.coincide(TokenTipo::ParenCerrar) && !self.es_eof() {
                     self.parsear_tipo()?; // consumir cada tipo
-                    if self.coincide(TokenKind::Coma) {
+                    if self.coincide(TokenTipo::Coma) {
                         self.avanzar();
                     }
                 }
                 self.esperar(
-                    TokenKind::ParenCerrar,
+                    TokenTipo::ParenCerrar,
                     "Se esperaba ')' para cerrar el tipo tupla.",
                 )?;
                 Ok(Tipo::Clase("auto".to_string()))
@@ -102,9 +102,9 @@ impl Parser {
     pub(crate) fn parsear_lista_tipos(&mut self) -> Result<Vec<Tipo>, ErrorForja> {
         let mut tipos = Vec::new();
         tipos.push(self.parsear_tipo()?);
-        while self.coincide(TokenKind::Coma) {
+        while self.coincide(TokenTipo::Coma) {
             self.avanzar();
-            if self.coincide(TokenKind::Mayor) {
+            if self.coincide(TokenTipo::Mayor) {
                 break;
             }
             tipos.push(self.parsear_tipo()?);
@@ -120,7 +120,7 @@ impl Parser {
     pub(crate) fn parsear_bloque(&mut self) -> Result<Vec<Declaracion>, ErrorForja> {
         let mut declaraciones = Vec::new();
 
-        while !self.coincide(TokenKind::LlaveCerrar) && !self.es_eof() {
+        while !self.coincide(TokenTipo::LlaveCerrar) && !self.es_eof() {
             match self.parsear_declaracion() {
                 Ok(Some(decl)) => declaraciones.push(decl),
                 Ok(None) => break,
@@ -137,7 +137,7 @@ impl Parser {
         }
 
         // Consume el } si existe
-        if self.coincide(TokenKind::LlaveCerrar) {
+        if self.coincide(TokenTipo::LlaveCerrar) {
             self.avanzar();
         } else {
             return Err(ErrorForja::con_codigo(
@@ -160,17 +160,17 @@ impl Parser {
         let mut tokens_skipped = 0;
         const MAX_SKIP: usize = 100;
         while !self.es_eof() && tokens_skipped < MAX_SKIP {
-            if self.coincide(TokenKind::PuntoComa)
-                || self.coincide(TokenKind::LlaveCerrar)
-                || self.coincide(TokenKind::Variable)
-                || self.coincide(TokenKind::Funcion)
-                || self.coincide(TokenKind::Clase)
-                || self.coincide(TokenKind::Si)
-                || self.coincide(TokenKind::Mientras)
-                || self.coincide(TokenKind::Para)
-                || self.coincide(TokenKind::Repetir)
-                || self.coincide(TokenKind::Coincidir)
-                || self.coincide(TokenKind::Caso)
+            if self.coincide(TokenTipo::PuntoComa)
+                || self.coincide(TokenTipo::LlaveCerrar)
+                || self.coincide(TokenTipo::Variable)
+                || self.coincide(TokenTipo::Funcion)
+                || self.coincide(TokenTipo::Clase)
+                || self.coincide(TokenTipo::Si)
+                || self.coincide(TokenTipo::Mientras)
+                || self.coincide(TokenTipo::Para)
+                || self.coincide(TokenTipo::Repetir)
+                || self.coincide(TokenTipo::Coincidir)
+                || self.coincide(TokenTipo::Caso)
             {
                 return;
             }
@@ -182,8 +182,8 @@ impl Parser {
     /// Recolecta todos los doc comments (///) consecutivos y los concatena
     pub(crate) fn recolectar_doc_comments(&mut self) -> Option<String> {
         let mut partes = Vec::new();
-        while self.coincide(TokenKind::DocComment(String::new())) {
-            if let TokenKind::DocComment(ref doc) = self.peek().kind {
+        while self.coincide(TokenTipo::DocComment(String::new())) {
+            if let TokenTipo::DocComment(ref doc) = self.peek().kind {
                 partes.push(doc.clone());
                 self.avanzar();
             } else {
@@ -198,7 +198,7 @@ impl Parser {
     }
 
     /// Verifica si el token actual es de cierto tipo
-    pub(crate) fn coincide(&self, kind: TokenKind) -> bool {
+    pub(crate) fn coincide(&self, kind: TokenTipo) -> bool {
         if self.pos >= self.tokens.len() {
             return false;
         }

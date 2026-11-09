@@ -69,24 +69,24 @@ impl Parser {
     /// Parsea atributos/anotaciones (@derive(Eq), @test, etc.)
     pub(crate) fn parsear_atributos(&mut self) -> Vec<Atributo> {
         let mut atributos = Vec::new();
-        while self.coincide(TokenKind::Arroba) {
+        while self.coincide(TokenTipo::Arroba) {
             self.avanzar(); // consume @
-            if let TokenKind::Identificador(nombre) = self.peek().kind.clone() {
+            if let TokenTipo::Identificador(nombre) = self.peek().kind.clone() {
                 self.avanzar(); // consume nombre del atributo
-                let argumentos = if self.coincide(TokenKind::ParenAbrir) {
+                let argumentos = if self.coincide(TokenTipo::ParenAbrir) {
                     self.avanzar(); // consume (
                     let mut args = Vec::new();
-                    while let TokenKind::Identificador(arg) = self.peek().kind.clone() {
+                    while let TokenTipo::Identificador(arg) = self.peek().kind.clone() {
                         args.push(arg);
                         self.avanzar();
-                        if self.coincide(TokenKind::Coma) {
+                        if self.coincide(TokenTipo::Coma) {
                             self.avanzar();
                         } else {
                             break;
                         }
                     }
                     let _ = self.esperar(
-                        TokenKind::ParenCerrar,
+                        TokenTipo::ParenCerrar,
                         "Se esperaba ')' después de argumentos de atributo",
                     );
                     args
@@ -131,13 +131,13 @@ impl Parser {
         let atributos = self.parsear_atributos();
 
         let mut decl = match self.peek().kind {
-            TokenKind::Variable | TokenKind::Constante => self.parsear_declaracion_variable(),
-            TokenKind::Funcion => {
+            TokenTipo::Variable | TokenTipo::Constante => self.parsear_declaracion_variable(),
+            TokenTipo::Funcion => {
                 // 'funcion' puede ser inicio de declaración de función O llamada a función
                 // (ej: funcion() como parámetro callback). Verificamos si el siguiente
                 // token es '(' para distinguir: funcion() = llamada, funcion nombre = decl.
                 if self.pos + 1 < self.tokens.len()
-                    && self.tokens[self.pos + 1].kind == TokenKind::ParenAbrir
+                    && self.tokens[self.pos + 1].kind == TokenTipo::ParenAbrir
                 {
                     match self.parsear_expresion_sentencia() {
                         Ok(r) => Ok(r),
@@ -150,26 +150,26 @@ impl Parser {
                     self.parsear_funcion()
                 }
             }
-            TokenKind::Clase => self.parsear_clase(),
-            TokenKind::Si => self.parsear_si(),
-            TokenKind::Mientras => self.parsear_mientras(),
-            TokenKind::Para => self.parsear_para(),
-            TokenKind::Repetir => self.parsear_repetir(),
-            TokenKind::Cuando => self.parsear_cuando(),
-            TokenKind::Retornar => self.parsear_retornar(),
-            TokenKind::Romper => {
+            TokenTipo::Clase => self.parsear_clase(),
+            TokenTipo::Si => self.parsear_si(),
+            TokenTipo::Mientras => self.parsear_mientras(),
+            TokenTipo::Para => self.parsear_para(),
+            TokenTipo::Repetir => self.parsear_repetir(),
+            TokenTipo::Cuando => self.parsear_cuando(),
+            TokenTipo::Retornar => self.parsear_retornar(),
+            TokenTipo::Romper => {
                 self.avanzar();
                 Ok(Some(Declaracion::Romper))
             }
-            TokenKind::Continuar => {
+            TokenTipo::Continuar => {
                 self.avanzar();
                 Ok(Some(Declaracion::Continuar))
             }
-            TokenKind::Importar => {
+            TokenTipo::Importar => {
                 // Detectar si es "importar externa" o "importar" normal
                 if self.pos + 1 < self.tokens.len() {
                     let next = &self.tokens[self.pos + 1];
-                    if next.kind == TokenKind::Externo {
+                    if next.kind == TokenTipo::Externo {
                         self.parsear_importar_externa()
                     } else {
                         self.parsear_importar()
@@ -178,19 +178,19 @@ impl Parser {
                     self.parsear_importar()
                 }
             }
-            TokenKind::Externo => self.parsear_funcion(),
-            TokenKind::Hilo => self.parsear_hilo(),
-            TokenKind::Canal => self.parsear_canal(),
-            TokenKind::Seleccionar => self.parsear_seleccionar(),
-            TokenKind::Rasgo => self.parsear_rasgo(),
-            TokenKind::Tipo => {
+            TokenTipo::Externo => self.parsear_funcion(),
+            TokenTipo::Hilo => self.parsear_hilo(),
+            TokenTipo::Canal => self.parsear_canal(),
+            TokenTipo::Seleccionar => self.parsear_seleccionar(),
+            TokenTipo::Rasgo => self.parsear_rasgo(),
+            TokenTipo::Tipo => {
                 // 'tipo' es soft keyword: `tipo Nombre = …` declara un enum, pero
                 // `tipo = valor` es una asignación a una variable llamada `tipo`.
                 // Antes se intentaba `parsear_expresion_sentencia`, que no conoce
                 // el keyword como identificador: fallaba y partía la asignación
                 // en dos sentencias (`tipo` y `valor`), perdiendo el `=`.
                 if self.pos + 1 < self.tokens.len()
-                    && self.tokens[self.pos + 1].kind == TokenKind::Igual
+                    && self.tokens[self.pos + 1].kind == TokenTipo::Igual
                 {
                     let tok = self.peek().clone();
                     let (linea, columna) = (tok.linea, tok.columna);
@@ -200,18 +200,18 @@ impl Parser {
                     self.parsear_enum()
                 }
             }
-            TokenKind::Implementa => self.parsear_implementacion(),
+            TokenTipo::Implementa => self.parsear_implementacion(),
             // `resultado` es keyword (valor de retorno en postcondiciones) pero
             // también se usa como variable corriente: `resultado = resultado + c`
             // en posición de sentencia es una asignación. Antes se partía en dos
             // sentencias y la asignación se perdía en silencio.
-            TokenKind::ResultadoKw => {
+            TokenTipo::ResultadoKw => {
                 let tok = self.peek().clone();
                 let (linea, columna) = (tok.linea, tok.columna);
                 self.avanzar();
                 self.parsear_post_identificador("resultado".to_string(), linea, columna)
             }
-            TokenKind::LlaveCerrar => Ok(None), // fin de bloque
+            TokenTipo::LlaveCerrar => Ok(None), // fin de bloque
             _ => {
                 // Si el token arranca una sentencia que el lenguaje reconoce
                 // (llamada, asignación, `escribir`, `este`, `nuevo`), su error
@@ -219,10 +219,10 @@ impl Parser {
                 // sin diagnóstico: `escribir(hola(` no hacía nada ni avisaba.
                 if matches!(
                     self.peek().kind,
-                    TokenKind::Identificador(_)
-                        | TokenKind::Escribir
-                        | TokenKind::Este
-                        | TokenKind::Nuevo
+                    TokenTipo::Identificador(_)
+                        | TokenTipo::Escribir
+                        | TokenTipo::Este
+                        | TokenTipo::Nuevo
                 ) {
                     return self.parsear_expresion_sentencia();
                 }
@@ -280,34 +280,34 @@ impl Parser {
         let columna = tok.columna;
 
         // Determinar si es mutable según el keyword
-        let mutable = self.coincide(TokenKind::Variable);
+        let mutable = self.coincide(TokenTipo::Variable);
         self.avanzar(); // consume 'variable' o 'constante'
 
         // `variable mut x` (el `mut` es redundante: `variable` ya es mutable).
         // Se acepta porque el LSP y los mensajes de error lo recomiendan.
-        if self.coincide(TokenKind::Mut) {
+        if self.coincide(TokenTipo::Mut) {
             self.avanzar();
         }
 
         // Pattern: variable (x, y) = canal()  → asignación múltiple con destructuring (tupla)
-        if self.coincide(TokenKind::ParenAbrir) {
+        if self.coincide(TokenTipo::ParenAbrir) {
             self.avanzar(); // consumir '('
             let mut variables = Vec::new();
             loop {
                 let var =
                     self.esperar_identificador("Se esperaba un nombre de variable en el patrón.")?;
                 variables.push(var);
-                if self.coincide(TokenKind::Coma) {
+                if self.coincide(TokenTipo::Coma) {
                     self.avanzar(); // consumir ','
                 } else {
                     break;
                 }
             }
             self.esperar(
-                TokenKind::ParenCerrar,
+                TokenTipo::ParenCerrar,
                 "Se esperaba ')' después de los nombres de variable.",
             )?;
-            self.esperar(TokenKind::Igual, "Se esperaba '=' después del patrón.")?;
+            self.esperar(TokenTipo::Igual, "Se esperaba '=' después del patrón.")?;
             let valor = self.parsear_expresion()?;
             return Ok(Some(Declaracion::AsignacionMultiple {
                 variables,
@@ -317,24 +317,24 @@ impl Parser {
         }
 
         // Pattern: variable [a, b] = expr  → asignación múltiple con destructuring (arreglo)
-        if self.coincide(TokenKind::CorcheteAbrir) {
+        if self.coincide(TokenTipo::CorcheteAbrir) {
             self.avanzar(); // consumir '['
             let mut variables = Vec::new();
             loop {
                 let var =
                     self.esperar_identificador("Se esperaba un nombre de variable en el patrón.")?;
                 variables.push(var);
-                if self.coincide(TokenKind::Coma) {
+                if self.coincide(TokenTipo::Coma) {
                     self.avanzar(); // consumir ','
                 } else {
                     break;
                 }
             }
             self.esperar(
-                TokenKind::CorcheteCerrar,
+                TokenTipo::CorcheteCerrar,
                 "Se esperaba ']' después de los nombres de variable.",
             )?;
-            self.esperar(TokenKind::Igual, "Se esperaba '=' después del patrón.")?;
+            self.esperar(TokenTipo::Igual, "Se esperaba '=' después del patrón.")?;
             let valor = self.parsear_expresion()?;
             return Ok(Some(Declaracion::AsignacionMultiple {
                 variables,
@@ -350,15 +350,15 @@ impl Parser {
         })?;
 
         // Detectar asignación múltiple: variable a, b = expr
-        if self.coincide(TokenKind::Coma) {
+        if self.coincide(TokenTipo::Coma) {
             let mut variables = vec![nombre];
-            while self.coincide(TokenKind::Coma) {
+            while self.coincide(TokenTipo::Coma) {
                 self.avanzar(); // consumir ','
                 let var = self.esperar_identificador("Se esperaba un nombre de variable.")?;
                 variables.push(var);
             }
             self.esperar(
-                TokenKind::Igual,
+                TokenTipo::Igual,
                 "Se esperaba '=' después de las variables.",
             )?;
             let valor = self.parsear_expresion()?;
@@ -370,7 +370,7 @@ impl Parser {
         }
 
         // Tipo opcional
-        let tipo = if self.coincide(TokenKind::DosPuntos) {
+        let tipo = if self.coincide(TokenTipo::DosPuntos) {
             self.avanzar();
             Some(self.parsear_tipo()?)
         } else {
@@ -378,7 +378,7 @@ impl Parser {
         };
 
         // Valor opcional
-        let valor = if self.coincide(TokenKind::Igual) {
+        let valor = if self.coincide(TokenTipo::Igual) {
             self.avanzar();
             // Un literal con punto asignado a un tipo decimal exacto se construye
             // desde los dígitos del fuente: pasar por f64 mete error binario
@@ -411,19 +411,19 @@ impl Parser {
     pub(crate) fn parsear_funcion(&mut self) -> Result<Option<Declaracion>, ErrorForja> {
         // La declaración puede empezar con `funcion` o con `externo`
         // (`externo printf(...) -> Entero;` es alias de `funcion externa ...;`).
-        let empieza_externo = self.coincide(TokenKind::Externo);
+        let empieza_externo = self.coincide(TokenTipo::Externo);
         self.avanzar(); // consume 'funcion' o 'externo'
 
         // Verificar si es asincrónica: funcion asincrona nombre(...)
         let mut asincrona = false;
-        if !empieza_externo && self.coincide(TokenKind::Asincrona) {
+        if !empieza_externo && self.coincide(TokenTipo::Asincrona) {
             asincrona = true;
             self.avanzar(); // consume 'asincrona'
         }
 
         // Verificar si es externa (FFI): funcion externa nombre(...) ;
         let mut externa = empieza_externo;
-        if !empieza_externo && self.coincide(TokenKind::Externo) {
+        if !empieza_externo && self.coincide(TokenTipo::Externo) {
             externa = true;
             self.avanzar(); // consume 'externo' o 'externa'
         }
@@ -436,21 +436,21 @@ impl Parser {
         self.abrir_genericos(&parametros_tipo);
 
         self.esperar(
-            TokenKind::ParenAbrir,
+            TokenTipo::ParenAbrir,
             "Se esperaba '(' después del nombre de la función.",
         )?;
         let parametros = self.parsear_parametros()?;
         self.esperar(
-            TokenKind::ParenCerrar,
+            TokenTipo::ParenCerrar,
             "Se esperaba ')' después de los parámetros.",
         )?;
 
         // Tipo de retorno opcional
-        let tipo_retorno = if self.coincide(TokenKind::Menos) {
+        let tipo_retorno = if self.coincide(TokenTipo::Menos) {
             // Podría ser ->
             let col = self.columna_actual();
             self.avanzar();
-            if self.coincide(TokenKind::Mayor) {
+            if self.coincide(TokenTipo::Mayor) {
                 self.avanzar();
                 Some(self.parsear_tipo()?)
             } else {
@@ -470,7 +470,7 @@ impl Parser {
         if externa {
             // Función externa termina con ; NO con {}
             self.esperar(
-                TokenKind::PuntoComa,
+                TokenTipo::PuntoComa,
                 "Se esperaba ';' al final de la declaración externa.",
             )?;
             let enlace_nombre = Some(nombre.clone());
@@ -494,7 +494,7 @@ impl Parser {
             let (precondiciones, postcondiciones) = self.parsear_contratos()?;
 
             self.esperar(
-                TokenKind::LlaveAbrir,
+                TokenTipo::LlaveAbrir,
                 "Se esperaba '{' para el cuerpo de la función.",
             )?;
             let cuerpo = self.parsear_bloque()?;
@@ -527,13 +527,13 @@ impl Parser {
 
         loop {
             match self.peek().kind {
-                TokenKind::Requiere => {
+                TokenTipo::Requiere => {
                     self.avanzar();
                     let condicion = self.parsear_expresion()?;
                     let mensaje = self.parsear_mensaje_contrato();
                     pre.push(Contrato { condicion, mensaje });
                 }
-                TokenKind::Asegura => {
+                TokenTipo::Asegura => {
                     self.avanzar();
                     let condicion = self.parsear_expresion()?;
                     let mensaje = self.parsear_mensaje_contrato();
@@ -548,9 +548,9 @@ impl Parser {
 
     /// Parsea mensaje opcional de contrato: coma + texto
     pub(crate) fn parsear_mensaje_contrato(&mut self) -> Option<String> {
-        if self.coincide(TokenKind::Coma) {
+        if self.coincide(TokenTipo::Coma) {
             self.avanzar();
-            if let TokenKind::Texto(ref mensaje) = self.peek().kind {
+            if let TokenTipo::Texto(ref mensaje) = self.peek().kind {
                 let mensaje = mensaje.clone();
                 self.avanzar();
                 return Some(mensaje);
@@ -564,7 +564,7 @@ impl Parser {
         let mut inv = Vec::new();
 
         loop {
-            if self.coincide(TokenKind::Siempre) {
+            if self.coincide(TokenTipo::Siempre) {
                 self.avanzar();
                 let condicion = self.parsear_expresion()?;
                 let mensaje = self.parsear_mensaje_contrato();
@@ -592,17 +592,17 @@ impl Parser {
         let mut invariantes = self.parsear_invariantes()?;
 
         self.esperar(
-            TokenKind::LlaveAbrir,
+            TokenTipo::LlaveAbrir,
             "Se esperaba '{' para el cuerpo de la clase.",
         )?;
 
         let mut campos = Vec::new();
         let mut metodos = Vec::new();
 
-        while !self.coincide(TokenKind::LlaveCerrar) && !self.es_eof() {
-            if self.coincide(TokenKind::Constructor) || self.coincide(TokenKind::Funcion) {
+        while !self.coincide(TokenTipo::LlaveCerrar) && !self.es_eof() {
+            if self.coincide(TokenTipo::Constructor) || self.coincide(TokenTipo::Funcion) {
                 metodos.push(self.parsear_metodo_en_clase()?);
-            } else if self.coincide(TokenKind::Siempre) {
+            } else if self.coincide(TokenTipo::Siempre) {
                 // los `siempre` también se aceptan **dentro** del cuerpo.
                 // Antes caían en `parsear_campo_en_clase` y se descartaban en
                 // silencio (el invariante no se registraba y el parser no
@@ -615,7 +615,7 @@ impl Parser {
         }
 
         self.esperar(
-            TokenKind::LlaveCerrar,
+            TokenTipo::LlaveCerrar,
             "Se esperaba '}' para cerrar la clase.",
         )?;
         self.genericos.truncate(genericos_previos);
@@ -637,7 +637,7 @@ impl Parser {
         let nombre = self.esperar_identificador("Se esperaba el nombre del rasgo.")?;
 
         // Parámetros de tipo genérico opcionales: rasgo Nombre<T>
-        let parametros_tipo = if self.coincide(TokenKind::Menor) {
+        let parametros_tipo = if self.coincide(TokenTipo::Menor) {
             self.parsear_parametros_tipo()?
         } else {
             Vec::new()
@@ -646,38 +646,38 @@ impl Parser {
         self.abrir_genericos(&parametros_tipo);
 
         // Herencia opcional: rasgo Hijo : Padre
-        if self.coincide(TokenKind::DosPuntos) {
+        if self.coincide(TokenTipo::DosPuntos) {
             self.avanzar(); // consume ':'
             let _padre = self.esperar_identificador("Se esperaba nombre del rasgo padre.")?;
             // Por ahora solo ignoramos el rasgo padre (soporte futuro)
         }
 
         self.esperar(
-            TokenKind::LlaveAbrir,
+            TokenTipo::LlaveAbrir,
             "Se esperaba '{' para iniciar cuerpo del rasgo.",
         )?;
 
         let mut metodos = Vec::new();
-        while !self.coincide(TokenKind::LlaveCerrar) && !self.es_eof() {
+        while !self.coincide(TokenTipo::LlaveCerrar) && !self.es_eof() {
             // Cada método en rasgo: funcion nombre(params) [-> Tipo]
-            if self.coincide(TokenKind::Funcion) {
+            if self.coincide(TokenTipo::Funcion) {
                 self.avanzar(); // consume 'funcion'
                 let nombre_metodo =
                     self.esperar_identificador("Se esperaba nombre del método en rasgo.")?;
                 self.esperar(
-                    TokenKind::ParenAbrir,
+                    TokenTipo::ParenAbrir,
                     "Se esperaba '(' después del nombre del método.",
                 )?;
                 let parametros = self.parsear_parametros()?;
                 self.esperar(
-                    TokenKind::ParenCerrar,
+                    TokenTipo::ParenCerrar,
                     "Se esperaba ')' después de los parámetros.",
                 )?;
 
-                let tipo_retorno = if self.coincide(TokenKind::Menos) {
+                let tipo_retorno = if self.coincide(TokenTipo::Menos) {
                     let col = self.columna_actual();
                     self.avanzar();
-                    if self.coincide(TokenKind::Mayor) {
+                    if self.coincide(TokenTipo::Mayor) {
                         self.avanzar();
                         Some(self.parsear_tipo()?)
                     } else {
@@ -701,14 +701,14 @@ impl Parser {
                 });
 
                 // Si el método tiene cuerpo (implementación por defecto), saltarlo
-                if self.coincide(TokenKind::LlaveAbrir) {
+                if self.coincide(TokenTipo::LlaveAbrir) {
                     // Consumir todo hasta la } correspondiente
                     let mut depth = 1;
                     self.avanzar(); // consume '{'
                     while depth > 0 && !self.es_eof() {
-                        if self.coincide(TokenKind::LlaveAbrir) {
+                        if self.coincide(TokenTipo::LlaveAbrir) {
                             depth += 1;
-                        } else if self.coincide(TokenKind::LlaveCerrar) {
+                        } else if self.coincide(TokenTipo::LlaveCerrar) {
                             depth -= 1;
                         }
                         self.avanzar();
@@ -716,12 +716,12 @@ impl Parser {
                 }
             }
             // Si no es 'funcion', avanzar para evitar bucle infinito
-            if !self.coincide(TokenKind::Funcion) && !self.coincide(TokenKind::LlaveCerrar) {
+            if !self.coincide(TokenTipo::Funcion) && !self.coincide(TokenTipo::LlaveCerrar) {
                 self.avanzar();
             }
         }
         self.esperar(
-            TokenKind::LlaveCerrar,
+            TokenTipo::LlaveCerrar,
             "Se esperaba '}' para cerrar el rasgo.",
         )?;
         self.genericos.truncate(genericos_previos);
@@ -735,7 +735,7 @@ impl Parser {
         let nombre =
             self.esperar_identificador("Se esperaba nombre del tipo después de 'tipo'.")?;
         self.esperar(
-            TokenKind::Igual,
+            TokenTipo::Igual,
             "Se esperaba '=' después del nombre del tipo.",
         )?;
 
@@ -743,19 +743,19 @@ impl Parser {
         loop {
             let var_nombre = self.esperar_identificador("Se esperaba nombre de variante.")?;
             // Verificar si la variante tiene datos asociados: Nombre(Tipo, Tipo)
-            let tipos = if self.coincide(TokenKind::ParenAbrir) {
+            let tipos = if self.coincide(TokenTipo::ParenAbrir) {
                 self.avanzar();
                 let mut ts = Vec::new();
                 loop {
                     ts.push(self.parsear_tipo()?);
-                    if self.coincide(TokenKind::Coma) {
+                    if self.coincide(TokenTipo::Coma) {
                         self.avanzar();
                     } else {
                         break;
                     }
                 }
                 self.esperar(
-                    TokenKind::ParenCerrar,
+                    TokenTipo::ParenCerrar,
                     "Se esperaba ')' después de los tipos de la variante.",
                 )?;
                 ts
@@ -767,7 +767,7 @@ impl Parser {
                 tipos,
             });
 
-            if self.coincide(TokenKind::Pipe) {
+            if self.coincide(TokenTipo::Pipe) {
                 self.avanzar(); // consumir |
             } else {
                 break;
@@ -788,12 +788,12 @@ impl Parser {
         let rasgo_nombre = self.esperar_identificador("Se esperaba nombre del rasgo.")?;
 
         // Parámetros de tipo genérico opcionales en el rasgo: implementa Comparador<Entero> para ...
-        if self.coincide(TokenKind::Menor) {
+        if self.coincide(TokenTipo::Menor) {
             self.parsear_parametros_tipo()?; // consumir <Entero> o similares
         }
 
         // consumir 'para'
-        if !self.coincide(TokenKind::Para) {
+        if !self.coincide(TokenTipo::Para) {
             return Err(ErrorForja::con_codigo(
                 ErrorTipo::ErrorSintactico,
                 self.linea_actual(),
@@ -807,25 +807,25 @@ impl Parser {
 
         let clase_nombre = self.esperar_identificador("Se esperaba nombre de la clase.")?;
         self.esperar(
-            TokenKind::LlaveAbrir,
+            TokenTipo::LlaveAbrir,
             "Se esperaba '{' para el cuerpo de la implementación.",
         )?;
 
         let mut metodos = Vec::new();
-        while !self.coincide(TokenKind::LlaveCerrar) && !self.es_eof() {
-            if self.coincide(TokenKind::Funcion) || self.coincide(TokenKind::Constructor) {
+        while !self.coincide(TokenTipo::LlaveCerrar) && !self.es_eof() {
+            if self.coincide(TokenTipo::Funcion) || self.coincide(TokenTipo::Constructor) {
                 metodos.push(self.parsear_metodo_en_clase()?);
             }
             // Si no es 'funcion', avanzar para evitar bucle infinito
-            if !self.coincide(TokenKind::Funcion)
-                && !self.coincide(TokenKind::Constructor)
-                && !self.coincide(TokenKind::LlaveCerrar)
+            if !self.coincide(TokenTipo::Funcion)
+                && !self.coincide(TokenTipo::Constructor)
+                && !self.coincide(TokenTipo::LlaveCerrar)
             {
                 self.avanzar();
             }
         }
         self.esperar(
-            TokenKind::LlaveCerrar,
+            TokenTipo::LlaveCerrar,
             "Se esperaba '}' para cerrar la implementación.",
         )?;
         Ok(Some(Declaracion::Implementacion {
@@ -843,7 +843,7 @@ impl Parser {
         let nombre = self.esperar_identificador("Se esperaba un nombre de campo en la clase.")?;
 
         // Tipo opcional: campo: Tipo
-        let tipo = if self.coincide(TokenKind::DosPuntos) {
+        let tipo = if self.coincide(TokenTipo::DosPuntos) {
             self.avanzar();
             Some(self.parsear_tipo()?)
         } else {
@@ -856,7 +856,7 @@ impl Parser {
 
     /// Parsea un método dentro de una clase o implementación
     pub(crate) fn parsear_metodo_en_clase(&mut self) -> Result<Metodo, ErrorForja> {
-        let es_constructor = self.coincide(TokenKind::Constructor);
+        let es_constructor = self.coincide(TokenTipo::Constructor);
         if es_constructor {
             self.avanzar(); // consume 'constructor'
         } else {
@@ -870,20 +870,20 @@ impl Parser {
         };
 
         self.esperar(
-            TokenKind::ParenAbrir,
+            TokenTipo::ParenAbrir,
             "Se esperaba '(' después del nombre del método.",
         )?;
         let parametros = self.parsear_parametros()?;
         self.esperar(
-            TokenKind::ParenCerrar,
+            TokenTipo::ParenCerrar,
             "Se esperaba ')' después de los parámetros.",
         )?;
 
         // Tipo de retorno opcional: -> Tipo
-        let tipo_retorno = if self.coincide(TokenKind::Menos) {
+        let tipo_retorno = if self.coincide(TokenTipo::Menos) {
             let col = self.columna_actual();
             self.avanzar();
-            if self.coincide(TokenKind::Mayor) {
+            if self.coincide(TokenTipo::Mayor) {
                 self.avanzar();
                 Some(self.parsear_tipo()?)
             } else {
@@ -904,7 +904,7 @@ impl Parser {
         let (precondiciones, postcondiciones) = self.parsear_contratos()?;
 
         self.esperar(
-            TokenKind::LlaveAbrir,
+            TokenTipo::LlaveAbrir,
             "Se esperaba '{' para el cuerpo del método.",
         )?;
         let cuerpo = self.parsear_bloque()?;
@@ -927,17 +927,17 @@ impl Parser {
     pub(crate) fn parsear_parametros(&mut self) -> Result<Vec<Parametro>, ErrorForja> {
         let mut parametros = Vec::new();
 
-        if self.coincide(TokenKind::ParenCerrar) {
+        if self.coincide(TokenTipo::ParenCerrar) {
             return Ok(parametros);
         }
 
         loop {
-            let prestado = self.coincide(TokenKind::Prestado);
+            let prestado = self.coincide(TokenTipo::Prestado);
             if prestado {
                 self.avanzar();
             }
 
-            let mutable = if self.coincide(TokenKind::Mut) {
+            let mutable = if self.coincide(TokenTipo::Mut) {
                 self.avanzar();
                 true
             } else {
@@ -947,14 +947,14 @@ impl Parser {
             let nombre = self.esperar_identificador("Se esperaba un nombre de parámetro.")?;
 
             // Consumir elipsis (...) si existe para soportar stubs variádicos
-            if self.coincide(TokenKind::Punto) {
-                while self.coincide(TokenKind::Punto) {
+            if self.coincide(TokenTipo::Punto) {
+                while self.coincide(TokenTipo::Punto) {
                     self.avanzar();
                 }
             }
 
             // Tipo opcional
-            let tipo = if self.coincide(TokenKind::DosPuntos) {
+            let tipo = if self.coincide(TokenTipo::DosPuntos) {
                 self.avanzar();
                 Some(self.parsear_tipo()?)
             } else {
@@ -968,9 +968,9 @@ impl Parser {
                 tipo,
             });
 
-            if self.coincide(TokenKind::Coma) {
+            if self.coincide(TokenTipo::Coma) {
                 self.avanzar();
-                if self.coincide(TokenKind::ParenCerrar) {
+                if self.coincide(TokenTipo::ParenCerrar) {
                     break;
                 }
             } else {
@@ -991,15 +991,15 @@ impl Parser {
     /// Retorna vacío si no hay <>
     pub(crate) fn parsear_parametros_tipo(&mut self) -> Result<Vec<ParametroTipo>, ErrorForja> {
         let mut params = Vec::new();
-        if self.coincide(TokenKind::Menor) {
+        if self.coincide(TokenTipo::Menor) {
             self.avanzar(); // consume <
             loop {
                 let nombre =
                     self.esperar_identificador("Se esperaba nombre de parámetro de tipo")?;
                 params.push(ParametroTipo { nombre });
-                if self.coincide(TokenKind::Coma) {
+                if self.coincide(TokenTipo::Coma) {
                     self.avanzar();
-                    if self.coincide(TokenKind::Mayor) {
+                    if self.coincide(TokenTipo::Mayor) {
                         break;
                     }
                 } else {
@@ -1007,7 +1007,7 @@ impl Parser {
                 }
             }
             self.esperar(
-                TokenKind::Mayor,
+                TokenTipo::Mayor,
                 "Se esperaba > para cerrar parámetros de tipo",
             )?;
         }

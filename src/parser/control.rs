@@ -21,11 +21,11 @@ impl Parser {
     /// Igual que [`Self::parsear_si_expresion`] pero sin consumir el `si` inicial,
     /// para poder encadenar `sino si`.
     pub(crate) fn parsear_si_expresion_desde_condicion(&mut self) -> Result<Expresion, ErrorForja> {
-        let condicion = if self.coincide(TokenKind::ParenAbrir) {
+        let condicion = if self.coincide(TokenTipo::ParenAbrir) {
             self.avanzar();
             let cond = self.parsear_expresion()?;
             self.esperar(
-                TokenKind::ParenCerrar,
+                TokenTipo::ParenCerrar,
                 "Se esperaba ')' después de la condición.",
             )?;
             cond
@@ -34,25 +34,25 @@ impl Parser {
         };
 
         self.esperar(
-            TokenKind::LlaveAbrir,
+            TokenTipo::LlaveAbrir,
             "Se esperaba '{' para el bloque del 'si'.",
         )?;
         let bloque_verdadero = self.parsear_bloque()?;
 
-        let bloque_falso = if self.coincide(TokenKind::Sino) {
+        let bloque_falso = if self.coincide(TokenTipo::Sino) {
             self.avanzar(); // consume 'sino'
-            if self.coincide(TokenKind::Si) {
+            if self.coincide(TokenTipo::Si) {
                 let anidado = self.parsear_si_expresion()?;
                 Some(vec![Declaracion::Expresion(anidado)])
             } else {
                 self.esperar(
-                    TokenKind::LlaveAbrir,
+                    TokenTipo::LlaveAbrir,
                     "Se esperaba '{' para el bloque del 'sino'.",
                 )?;
                 Some(self.parsear_bloque()?)
             }
         } else if self.coincide_operador_palabra("o")
-            && self.peek_siguiente().map(|t| &t.kind) == Some(&TokenKind::Si)
+            && self.peek_siguiente().map(|t| &t.kind) == Some(&TokenTipo::Si)
         {
             self.avanzar(); // consume 'o'
             let anidado = self.parsear_si_expresion()?;
@@ -70,11 +70,11 @@ impl Parser {
 
     pub(crate) fn parsear_si_desde_condicion(&mut self) -> Result<Option<Declaracion>, ErrorForja> {
         // Parse condition — puede llevar paréntesis o no
-        let condicion = if self.coincide(TokenKind::ParenAbrir) {
+        let condicion = if self.coincide(TokenTipo::ParenAbrir) {
             self.avanzar();
             let cond = self.parsear_expresion()?;
             self.esperar(
-                TokenKind::ParenCerrar,
+                TokenTipo::ParenCerrar,
                 "Se esperaba ')' después de la condición.",
             )?;
             cond
@@ -84,28 +84,28 @@ impl Parser {
         };
 
         self.esperar(
-            TokenKind::LlaveAbrir,
+            TokenTipo::LlaveAbrir,
             "Se esperaba '{' para el bloque del 'si'.",
         )?;
         let bloque_verdadero = self.parsear_bloque()?;
 
         // Manejar sino / o si / sino si
-        let bloque_falso = if self.coincide(TokenKind::Sino) {
+        let bloque_falso = if self.coincide(TokenTipo::Sino) {
             self.avanzar(); // consume 'sino'
-            if self.coincide(TokenKind::Si) {
+            if self.coincide(TokenTipo::Si) {
                 // sino si → otro condicional anidado (else if)
                 self.avanzar(); // consume 'si'
                 let sino_si = self.parsear_si_desde_condicion()?;
                 sino_si.map(|decl| vec![decl])
             } else {
                 self.esperar(
-                    TokenKind::LlaveAbrir,
+                    TokenTipo::LlaveAbrir,
                     "Se esperaba '{' para el bloque del 'sino'.",
                 )?;
                 Some(self.parsear_bloque()?)
             }
         } else if self.coincide_operador_palabra("o")
-            && self.peek_siguiente().map(|t| &t.kind) == Some(&TokenKind::Si)
+            && self.peek_siguiente().map(|t| &t.kind) == Some(&TokenTipo::Si)
         {
             self.avanzar(); // consume 'o'
             self.avanzar(); // consume 'si'
@@ -126,16 +126,16 @@ impl Parser {
     pub(crate) fn parsear_mientras(&mut self) -> Result<Option<Declaracion>, ErrorForja> {
         self.avanzar(); // consume 'mientras'
         self.esperar(
-            TokenKind::ParenAbrir,
+            TokenTipo::ParenAbrir,
             "Se esperaba '(' después de 'mientras'.",
         )?;
         let condicion = self.parsear_expresion()?;
         self.esperar(
-            TokenKind::ParenCerrar,
+            TokenTipo::ParenCerrar,
             "Se esperaba ')' después de la condición.",
         )?;
         self.esperar(
-            TokenKind::LlaveAbrir,
+            TokenTipo::LlaveAbrir,
             "Se esperaba '{' para el bloque del 'mientras'.",
         )?;
         let bloque = self.parsear_bloque()?;
@@ -151,16 +151,16 @@ impl Parser {
         let (linea, columna) = (self.linea_actual(), self.columna_actual());
         self.avanzar(); // consume 'cuando'
         self.esperar(
-            TokenKind::ParenAbrir,
+            TokenTipo::ParenAbrir,
             "Se esperaba '(' después de 'cuando'.",
         )?;
         let condicion = self.parsear_expresion()?;
         self.esperar(
-            TokenKind::ParenCerrar,
+            TokenTipo::ParenCerrar,
             "Se esperaba ')' después de la condición.",
         )?;
         self.esperar(
-            TokenKind::LlaveAbrir,
+            TokenTipo::LlaveAbrir,
             "Se esperaba '{' para el bloque del 'cuando'.",
         )?;
         let cuerpo = self.parsear_bloque()?;
@@ -176,12 +176,12 @@ impl Parser {
     /// para (<inicio>; <cond>; <incr>) { <bloque> }
     pub(crate) fn parsear_para(&mut self) -> Result<Option<Declaracion>, ErrorForja> {
         self.avanzar(); // consume 'para'
-        self.esperar(TokenKind::ParenAbrir, "Se esperaba '(' después de 'para'.")?;
+        self.esperar(TokenTipo::ParenAbrir, "Se esperaba '(' después de 'para'.")?;
 
         // Inicialización (puede ser variable decl o asignación)
-        let inicializacion = if self.coincide(TokenKind::PuntoComa) {
+        let inicializacion = if self.coincide(TokenTipo::PuntoComa) {
             None
-        } else if self.coincide(TokenKind::Variable) {
+        } else if self.coincide(TokenTipo::Variable) {
             let decl = self.parsear_declaracion_variable()?.unwrap();
             Some(Box::new(decl))
         } else {
@@ -189,7 +189,7 @@ impl Parser {
             let nombre = self.esperar_identificador(
                 "Se esperaba una variable en la inicialización del 'para'.",
             )?;
-            if self.coincide(TokenKind::Igual) {
+            if self.coincide(TokenTipo::Igual) {
                 self.avanzar();
                 let valor = self.parsear_expresion()?;
                 Some(Box::new(Declaracion::Asignacion {
@@ -211,24 +211,24 @@ impl Parser {
         };
 
         self.esperar(
-            TokenKind::PuntoComa,
+            TokenTipo::PuntoComa,
             "Se esperaba ';' después de la inicialización.",
         )?;
 
         // Condición
-        let condicion = if self.coincide(TokenKind::PuntoComa) {
+        let condicion = if self.coincide(TokenTipo::PuntoComa) {
             None
         } else {
             Some(Box::new(self.parsear_expresion()?))
         };
 
         self.esperar(
-            TokenKind::PuntoComa,
+            TokenTipo::PuntoComa,
             "Se esperaba ';' después de la condición.",
         )?;
 
         // Incremento
-        let incremento = if self.coincide(TokenKind::ParenCerrar) {
+        let incremento = if self.coincide(TokenTipo::ParenCerrar) {
             None
         } else {
             let (linea, columna) = (self.linea_actual(), self.columna_actual());
@@ -246,7 +246,7 @@ impl Parser {
                     derecha: Box::new(derecha),
                 }
             } else {
-                self.esperar(TokenKind::Igual, "Se esperaba '=' en el incremento.")?;
+                self.esperar(TokenTipo::Igual, "Se esperaba '=' en el incremento.")?;
                 self.parsear_expresion()?
             };
             Some(Box::new(Declaracion::Asignacion {
@@ -258,11 +258,11 @@ impl Parser {
         };
 
         self.esperar(
-            TokenKind::ParenCerrar,
+            TokenTipo::ParenCerrar,
             "Se esperaba ')' después del incremento.",
         )?;
         self.esperar(
-            TokenKind::LlaveAbrir,
+            TokenTipo::LlaveAbrir,
             "Se esperaba '{' para el bloque del 'para'.",
         )?;
         let bloque = self.parsear_bloque()?;
@@ -279,16 +279,16 @@ impl Parser {
     pub(crate) fn parsear_repetir(&mut self) -> Result<Option<Declaracion>, ErrorForja> {
         self.avanzar(); // consume 'repetir'
         self.esperar(
-            TokenKind::ParenAbrir,
+            TokenTipo::ParenAbrir,
             "Se esperaba '(' después de 'repetir'.",
         )?;
         let cantidad = self.parsear_expresion()?;
         self.esperar(
-            TokenKind::ParenCerrar,
+            TokenTipo::ParenCerrar,
             "Se esperaba ')' después de la cantidad.",
         )?;
         self.esperar(
-            TokenKind::LlaveAbrir,
+            TokenTipo::LlaveAbrir,
             "Se esperaba '{' para el bloque del 'repetir'.",
         )?;
         let bloque = self.parsear_bloque()?;
@@ -320,51 +320,51 @@ impl Parser {
             // importar "ruta" — con comillas. Se aceptan tanto rutas absolutas
             // como relativas (alias retrocompatible: `importar "std/io"` es
             // equivalente a `importar std/io`).
-            TokenKind::Texto(s) => {
+            TokenTipo::Texto(s) => {
                 let ruta = s.clone();
                 self.avanzar();
                 ruta
             }
             // importar ruta/de/modulo  (sin comillas)
-            TokenKind::Identificador(_)
-            | TokenKind::ResultadoKw
-            | TokenKind::TipoTexto
-            | TokenKind::TipoEntero
-            | TokenKind::TipoDecimal
-            | TokenKind::TipoBooleano
-            | TokenKind::TipoExacto => {
+            TokenTipo::Identificador(_)
+            | TokenTipo::ResultadoKw
+            | TokenTipo::TipoTexto
+            | TokenTipo::TipoEntero
+            | TokenTipo::TipoDecimal
+            | TokenTipo::TipoBooleano
+            | TokenTipo::TipoExacto => {
                 let mut partes: Vec<String> = Vec::new();
                 loop {
                     match &self.peek().kind {
-                        TokenKind::Identificador(id) => {
+                        TokenTipo::Identificador(id) => {
                             partes.push(id.clone());
                             self.avanzar();
                         }
-                        TokenKind::ResultadoKw => {
+                        TokenTipo::ResultadoKw => {
                             partes.push("resultado".to_string());
                             self.avanzar();
                         }
-                        TokenKind::TipoTexto => {
+                        TokenTipo::TipoTexto => {
                             partes.push("Texto".to_string());
                             self.avanzar();
                         }
-                        TokenKind::TipoEntero => {
+                        TokenTipo::TipoEntero => {
                             partes.push("Entero".to_string());
                             self.avanzar();
                         }
-                        TokenKind::TipoDecimal => {
+                        TokenTipo::TipoDecimal => {
                             partes.push("Decimal".to_string());
                             self.avanzar();
                         }
-                        TokenKind::TipoBooleano => {
+                        TokenTipo::TipoBooleano => {
                             partes.push("Booleano".to_string());
                             self.avanzar();
                         }
-                        TokenKind::TipoExacto => {
+                        TokenTipo::TipoExacto => {
                             partes.push("Exacto".to_string());
                             self.avanzar();
                         }
-                        TokenKind::Dividido => {
+                        TokenTipo::Dividido => {
                             self.avanzar(); // consume /
                             continue;
                         }
@@ -414,7 +414,7 @@ impl Parser {
         self.avanzar(); // consume 'externo'/'externa'
 
         let ruta = match &self.peek().kind {
-            TokenKind::Texto(s) => {
+            TokenTipo::Texto(s) => {
                 let ruta = s.clone();
                 self.avanzar();
                 ruta
@@ -436,7 +436,7 @@ impl Parser {
     /// hilo { <cuerpo> }  → como declaración
     pub(crate) fn parsear_hilo(&mut self) -> Result<Option<Declaracion>, ErrorForja> {
         self.avanzar(); // consumir 'hilo'
-        self.esperar(TokenKind::LlaveAbrir, "Se esperaba '{' después de 'hilo'.")?;
+        self.esperar(TokenTipo::LlaveAbrir, "Se esperaba '{' después de 'hilo'.")?;
         let cuerpo = self.parsear_bloque()?;
         // parsear_bloque ya consume '}'
         Ok(Some(Declaracion::Expresion(Expresion::Hilo { cuerpo })))
@@ -453,13 +453,13 @@ impl Parser {
 
     /// Argumento opcional de `canal(...)`: la capacidad de la cola.
     pub(crate) fn parsear_canal_capacidad(&mut self) -> Result<Option<Box<Expresion>>, ErrorForja> {
-        self.esperar(TokenKind::ParenAbrir, "Se esperaba '(' después de 'canal'.")?;
-        if self.coincide(TokenKind::ParenCerrar) {
+        self.esperar(TokenTipo::ParenAbrir, "Se esperaba '(' después de 'canal'.")?;
+        if self.coincide(TokenTipo::ParenCerrar) {
             self.avanzar();
             return Ok(None);
         }
         let capacidad = self.parsear_expresion()?;
-        self.esperar(TokenKind::ParenCerrar, "Se esperaba ')' después de '('.")?;
+        self.esperar(TokenTipo::ParenCerrar, "Se esperaba ')' después de '('.")?;
         Ok(Some(Box::new(capacidad)))
     }
 
@@ -471,13 +471,13 @@ impl Parser {
     pub(crate) fn parsear_seleccionar(&mut self) -> Result<Option<Declaracion>, ErrorForja> {
         self.avanzar(); // consume 'seleccionar'
         self.esperar(
-            TokenKind::LlaveAbrir,
+            TokenTipo::LlaveAbrir,
             "Se esperaba '{' después de 'seleccionar'.",
         )?;
 
         let mut brazos = Vec::new();
-        while !self.coincide(TokenKind::LlaveCerrar) && !self.es_eof() {
-            if self.coincide(TokenKind::Caso) {
+        while !self.coincide(TokenTipo::LlaveCerrar) && !self.es_eof() {
+            if self.coincide(TokenTipo::Caso) {
                 self.avanzar(); // consume 'caso'
                                 // Dos sintaxis posibles:
                                 //   caso canal -> variable -> { ... }  (estilo viejo)
@@ -487,14 +487,14 @@ impl Parser {
                     "Se esperaba nombre del canal o variable después de 'caso'.",
                 )?;
 
-                if self.coincide(TokenKind::Menos) {
+                if self.coincide(TokenTipo::Menos) {
                     // Sintaxis vieja: caso canal -> variable -> { ... }
                     self.esperar_flecha()?; // consume ->
                     let var_nombre = self
                         .esperar_identificador("Se esperaba nombre de variable después de '->'.")?;
                     self.esperar_flecha()?; // consume ->
                     self.esperar(
-                        TokenKind::LlaveAbrir,
+                        TokenTipo::LlaveAbrir,
                         "Se esperaba '{' para el cuerpo del caso.",
                     )?;
                     let cuerpo = self.parsear_bloque()?;
@@ -511,12 +511,12 @@ impl Parser {
                         timeout_ms: 0,
                         cuerpo,
                     });
-                } else if self.coincide(TokenKind::Igual) {
+                } else if self.coincide(TokenTipo::Igual) {
                     // Sintaxis nueva: caso variable = expr { ... }
                     self.avanzar(); // consume '='
                     let expr = self.parsear_expresion()?;
                     self.esperar(
-                        TokenKind::LlaveAbrir,
+                        TokenTipo::LlaveAbrir,
                         "Se esperaba '{' para el cuerpo del caso.",
                     )?;
                     let cuerpo = self.parsear_bloque()?;
@@ -525,21 +525,21 @@ impl Parser {
                         timeout_ms: 0,
                         cuerpo,
                     });
-                } else if primero == "tiempo" && self.coincide(TokenKind::ParenAbrir) {
+                } else if primero == "tiempo" && self.coincide(TokenTipo::ParenAbrir) {
                     // Sintaxis: caso tiempo(ms) -> { ... }  (timeout como caso)
                     self.avanzar(); // consume (
                     let tiempo_expr = self.parsear_expresion()?;
                     self.esperar(
-                        TokenKind::ParenCerrar,
+                        TokenTipo::ParenCerrar,
                         "Se esperaba ')' después del tiempo.",
                     )?;
                     let timeout_ms = extraer_numero(&tiempo_expr);
                     // '->' opcional
-                    if self.coincide(TokenKind::Menos) {
+                    if self.coincide(TokenTipo::Menos) {
                         self.esperar_flecha()?;
                     }
                     self.esperar(
-                        TokenKind::LlaveAbrir,
+                        TokenTipo::LlaveAbrir,
                         "Se esperaba '{' después del timeout.",
                     )?;
                     let cuerpo = self.parsear_bloque()?;
@@ -558,13 +558,13 @@ impl Parser {
                         "Usá: caso canal -> variable -> { ... } o caso variable = expresion { ... }",
                     ));
                 }
-            } else if self.coincide(TokenKind::Tiempo) {
+            } else if self.coincide(TokenTipo::Tiempo) {
                 self.avanzar(); // consume 'tiempo'
                                 // tiempo milisegundos { ... }
                 let tiempo_expr = self.parsear_expresion_primaria()?;
                 let timeout_ms = extraer_numero(&tiempo_expr);
                 self.esperar(
-                    TokenKind::LlaveAbrir,
+                    TokenTipo::LlaveAbrir,
                     "Se esperaba '{' después del timeout.",
                 )?;
                 let cuerpo = self.parsear_bloque()?;
@@ -573,13 +573,13 @@ impl Parser {
                     timeout_ms,
                     cuerpo,
                 });
-            } else if self.coincide(TokenKind::Otro) {
+            } else if self.coincide(TokenTipo::Otro) {
                 self.avanzar(); // consume 'otro'
                                 // otro -> { ... }  (flecha opcional)
-                if self.coincide(TokenKind::Menos) {
+                if self.coincide(TokenTipo::Menos) {
                     self.esperar_flecha()?;
                 }
-                self.esperar(TokenKind::LlaveAbrir, "Se esperaba '{' después de 'otro'.")?;
+                self.esperar(TokenTipo::LlaveAbrir, "Se esperaba '{' después de 'otro'.")?;
                 let cuerpo = self.parsear_bloque()?;
                 brazos.push(BrazoSeleccionar {
                     recepcion: None,
@@ -599,7 +599,7 @@ impl Parser {
             }
         }
         self.esperar(
-            TokenKind::LlaveCerrar,
+            TokenTipo::LlaveCerrar,
             "Se esperaba '}' para cerrar 'seleccionar'.",
         )?;
         Ok(Some(Declaracion::Expresion(Expresion::Seleccionar {
@@ -609,10 +609,10 @@ impl Parser {
 
     /// Consume la flecha -> (Menos seguido de Mayor)
     pub(crate) fn esperar_flecha(&mut self) -> Result<(), ErrorForja> {
-        if self.coincide(TokenKind::Menos) {
+        if self.coincide(TokenTipo::Menos) {
             let col = self.columna_actual();
             self.avanzar();
-            if self.coincide(TokenKind::Mayor) {
+            if self.coincide(TokenTipo::Mayor) {
                 self.avanzar();
                 Ok(())
             } else {
@@ -642,7 +642,7 @@ impl Parser {
         &mut self,
     ) -> Result<Option<Declaracion>, ErrorForja> {
         // Identificador: nombre o nombre.metodo() o nombre.campo = valor
-        if let TokenKind::Identificador(nombre) = &self.peek().kind {
+        if let TokenTipo::Identificador(nombre) = &self.peek().kind {
             let nombre = nombre.clone();
             let tok = self.peek().clone();
             let linea = tok.linea;
@@ -652,15 +652,15 @@ impl Parser {
         }
 
         // escribir() function call
-        if self.coincide(TokenKind::Escribir) {
+        if self.coincide(TokenTipo::Escribir) {
             self.avanzar();
             self.esperar(
-                TokenKind::ParenAbrir,
+                TokenTipo::ParenAbrir,
                 "Se esperaba '(' después de 'escribir'.",
             )?;
             let argumentos = self.parsear_argumentos()?;
             self.esperar(
-                TokenKind::ParenCerrar,
+                TokenTipo::ParenCerrar,
                 "Se esperaba ')' después de los argumentos.",
             )?;
             return Ok(Some(Declaracion::LlamadaFuncion {
@@ -670,7 +670,7 @@ impl Parser {
         }
 
         // este.campo = valor  o  este.metodo()
-        if self.coincide(TokenKind::Este) {
+        if self.coincide(TokenTipo::Este) {
             let tok = self.peek().clone();
             let linea = tok.linea;
             let columna = tok.columna;
@@ -679,9 +679,9 @@ impl Parser {
         }
 
         // nuevo como nombre de variable si NO sigue un Identificador (nombre de clase)
-        if self.coincide(TokenKind::Nuevo) {
+        if self.coincide(TokenTipo::Nuevo) {
             let es_instanciacion = self.pos + 1 < self.tokens.len()
-                && matches!(&self.tokens[self.pos + 1].kind, TokenKind::Identificador(_));
+                && matches!(&self.tokens[self.pos + 1].kind, TokenTipo::Identificador(_));
             if !es_instanciacion {
                 let tok = self.peek().clone();
                 let linea = tok.linea;

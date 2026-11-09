@@ -18,7 +18,7 @@ pub struct Lexer {
 }
 
 impl Lexer {
-    pub fn new(fuente: &str) -> Self {
+    pub fn nuevo(fuente: &str) -> Self {
         // Pre-reservar capacidad para tokens basado en la longitud del fuente
         // (heurística: ~1 token cada 5 caracteres como mínimo)
         let estimated_tokens = (fuente.len() / 5).max(64);
@@ -716,58 +716,58 @@ impl Lexer {
                 }
                 Some('+') => {
                     self.advance();
-                    let tipo_token = if self.actual() == Some('=') {
+                    let tipo = if self.actual() == Some('=') {
                         self.advance();
                         TokenTipo::MasIgual
                     } else {
                         TokenTipo::Mas
                     };
                     self.tokens_pendientes
-                        .push(Token::nuevo(tipo_token, self.linea, self.columna));
+                        .push(Token::nuevo(tipo, self.linea, self.columna));
                 }
                 Some('-') => {
                     self.advance();
-                    let tipo_token = if self.actual() == Some('=') {
+                    let tipo = if self.actual() == Some('=') {
                         self.advance();
                         TokenTipo::MenosIgual
                     } else {
                         TokenTipo::Menos
                     };
                     self.tokens_pendientes
-                        .push(Token::nuevo(tipo_token, self.linea, self.columna));
+                        .push(Token::nuevo(tipo, self.linea, self.columna));
                 }
                 Some('*') => {
                     self.advance();
-                    let tipo_token = if self.actual() == Some('=') {
+                    let tipo = if self.actual() == Some('=') {
                         self.advance();
                         TokenTipo::PorIgual
                     } else {
                         TokenTipo::Por
                     };
                     self.tokens_pendientes
-                        .push(Token::nuevo(tipo_token, self.linea, self.columna));
+                        .push(Token::nuevo(tipo, self.linea, self.columna));
                 }
                 Some('%') => {
                     self.advance();
-                    let tipo_token = if self.actual() == Some('=') {
+                    let tipo = if self.actual() == Some('=') {
                         self.advance();
                         TokenTipo::PorcentajeIgual
                     } else {
                         TokenTipo::Porcentaje
                     };
                     self.tokens_pendientes
-                        .push(Token::nuevo(tipo_token, self.linea, self.columna));
+                        .push(Token::nuevo(tipo, self.linea, self.columna));
                 }
                 Some('/') => {
                     self.advance();
-                    let tipo_token = if self.actual() == Some('=') {
+                    let tipo = if self.actual() == Some('=') {
                         self.advance();
                         TokenTipo::DivididoIgual
                     } else {
                         TokenTipo::Dividido
                     };
                     self.tokens_pendientes
-                        .push(Token::nuevo(tipo_token, self.linea, self.columna));
+                        .push(Token::nuevo(tipo, self.linea, self.columna));
                 }
                 Some('.') => {
                     self.advance();
@@ -941,19 +941,16 @@ impl Lexer {
                 }
                 Some('"') => {
                     // String literal anidado dentro de interpolación
-                    let tipo_token = self.leer_texto()?;
+                    let tipo = self.leer_texto()?;
                     self.tokens_pendientes
-                        .push(Token::nuevo(tipo_token, self.linea, self.columna));
+                        .push(Token::nuevo(tipo, self.linea, self.columna));
                 }
                 _ => {
                     let ch = self.actual().unwrap();
                     if ch.is_ascii_digit() {
-                        let tipo_token = self.leer_numero();
-                        self.tokens_pendientes.push(Token::nuevo(
-                            tipo_token,
-                            self.linea,
-                            self.columna,
-                        ));
+                        let tipo = self.leer_numero();
+                        self.tokens_pendientes
+                            .push(Token::nuevo(tipo, self.linea, self.columna));
                     } else if ch.is_alphabetic() || ch == '_' {
                         // Dentro de interpolación, todos los identificadores/keywords se tratan
                         // como identificadores para que el parser pueda procesarlos como expresiones.
@@ -971,18 +968,15 @@ impl Lexer {
                         }
                         // Los literales booleanos/nulo conservan su token: como
                         // identificadores caían en "variable no declarada".
-                        let tipo_token = match self.buffer_texto.as_str() {
+                        let tipo = match self.buffer_texto.as_str() {
                             "este" => TokenTipo::Este,
                             "verdadero" => TokenTipo::Verdadero,
                             "falso" => TokenTipo::Falso,
                             "nulo" => TokenTipo::Nulo,
                             _ => TokenTipo::Identificador(self.buffer_texto.clone()),
                         };
-                        self.tokens_pendientes.push(Token::nuevo(
-                            tipo_token,
-                            self.linea,
-                            self.columna,
-                        ));
+                        self.tokens_pendientes
+                            .push(Token::nuevo(tipo, self.linea, self.columna));
                     } else {
                         // Carácter desconocido, avanzar
                         return Err(ErrorForja::con_codigo(
@@ -1023,7 +1017,7 @@ impl Lexer {
             None => return Ok(None),
         };
 
-        let tipo_token = match ch {
+        let tipo = match ch {
             // Símbolos de un solo caracter
             '{' => {
                 self.advance();
@@ -1272,7 +1266,7 @@ impl Lexer {
             '"' => {
                 return self
                     .leer_texto()
-                    .map(|kind| Some(Token::nuevo(kind, linea, columna)));
+                    .map(|tipo| Some(Token::nuevo(tipo, linea, columna)));
             }
 
             // Carácter desconocido
@@ -1289,7 +1283,7 @@ impl Lexer {
             }
         };
 
-        Ok(Some(Token::nuevo(tipo_token, linea, columna)))
+        Ok(Some(Token::nuevo(tipo, linea, columna)))
     }
 }
 
@@ -1300,73 +1294,73 @@ mod tests {
     #[test]
     fn test_tokenize_variable() {
         let fuente = "variable x = 5";
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Variable);
-        assert_eq!(tokens[1].kind, TokenTipo::Identificador("x".to_string()));
-        assert_eq!(tokens[2].kind, TokenTipo::Igual);
-        assert_eq!(tokens[3].kind, TokenTipo::Numero(5));
-        assert_eq!(tokens[4].kind, TokenTipo::EOF);
+        assert_eq!(tokens[0].tipo, TokenTipo::Variable);
+        assert_eq!(tokens[1].tipo, TokenTipo::Identificador("x".to_string()));
+        assert_eq!(tokens[2].tipo, TokenTipo::Igual);
+        assert_eq!(tokens[3].tipo, TokenTipo::Numero(5));
+        assert_eq!(tokens[4].tipo, TokenTipo::EOF);
     }
 
     #[test]
     fn test_tokenize_mut() {
         let fuente = "variable mut x = 10";
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Variable);
-        assert_eq!(tokens[1].kind, TokenTipo::Mut);
-        assert_eq!(tokens[2].kind, TokenTipo::Identificador("x".to_string()));
-        assert_eq!(tokens[3].kind, TokenTipo::Igual);
-        assert_eq!(tokens[4].kind, TokenTipo::Numero(10));
+        assert_eq!(tokens[0].tipo, TokenTipo::Variable);
+        assert_eq!(tokens[1].tipo, TokenTipo::Mut);
+        assert_eq!(tokens[2].tipo, TokenTipo::Identificador("x".to_string()));
+        assert_eq!(tokens[3].tipo, TokenTipo::Igual);
+        assert_eq!(tokens[4].tipo, TokenTipo::Numero(10));
     }
 
     #[test]
     fn test_tokenize_si_sino() {
         let fuente = "si (x > 0) { } sino { }";
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Si);
-        assert_eq!(tokens[1].kind, TokenTipo::ParenAbrir);
-        assert_eq!(tokens[2].kind, TokenTipo::Identificador("x".to_string()));
-        assert_eq!(tokens[3].kind, TokenTipo::Mayor);
-        assert_eq!(tokens[4].kind, TokenTipo::Numero(0));
-        assert_eq!(tokens[5].kind, TokenTipo::ParenCerrar);
-        assert_eq!(tokens[6].kind, TokenTipo::LlaveAbrir);
-        assert_eq!(tokens[7].kind, TokenTipo::LlaveCerrar);
-        assert_eq!(tokens[8].kind, TokenTipo::Sino);
-        assert_eq!(tokens[9].kind, TokenTipo::LlaveAbrir);
-        assert_eq!(tokens[10].kind, TokenTipo::LlaveCerrar);
+        assert_eq!(tokens[0].tipo, TokenTipo::Si);
+        assert_eq!(tokens[1].tipo, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[2].tipo, TokenTipo::Identificador("x".to_string()));
+        assert_eq!(tokens[3].tipo, TokenTipo::Mayor);
+        assert_eq!(tokens[4].tipo, TokenTipo::Numero(0));
+        assert_eq!(tokens[5].tipo, TokenTipo::ParenCerrar);
+        assert_eq!(tokens[6].tipo, TokenTipo::LlaveAbrir);
+        assert_eq!(tokens[7].tipo, TokenTipo::LlaveCerrar);
+        assert_eq!(tokens[8].tipo, TokenTipo::Sino);
+        assert_eq!(tokens[9].tipo, TokenTipo::LlaveAbrir);
+        assert_eq!(tokens[10].tipo, TokenTipo::LlaveCerrar);
     }
 
     #[test]
     fn test_tokenize_bucles() {
         let fuente = "mientras (verdadero) { } para (i = 0; i < 10; i = i + 1) { } repetir (5) { }";
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
         // mientras (verdadero) { }
-        assert_eq!(tokens[0].kind, TokenTipo::Mientras);
-        assert_eq!(tokens[1].kind, TokenTipo::ParenAbrir);
-        assert_eq!(tokens[2].kind, TokenTipo::Verdadero);
-        assert_eq!(tokens[3].kind, TokenTipo::ParenCerrar);
-        assert_eq!(tokens[4].kind, TokenTipo::LlaveAbrir);
-        assert_eq!(tokens[5].kind, TokenTipo::LlaveCerrar);
+        assert_eq!(tokens[0].tipo, TokenTipo::Mientras);
+        assert_eq!(tokens[1].tipo, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[2].tipo, TokenTipo::Verdadero);
+        assert_eq!(tokens[3].tipo, TokenTipo::ParenCerrar);
+        assert_eq!(tokens[4].tipo, TokenTipo::LlaveAbrir);
+        assert_eq!(tokens[5].tipo, TokenTipo::LlaveCerrar);
         // para (i = 0; ...)
-        assert_eq!(tokens[6].kind, TokenTipo::Para);
+        assert_eq!(tokens[6].tipo, TokenTipo::Para);
         // repetir (5) { }
-        assert_eq!(tokens[24].kind, TokenTipo::Repetir);
-        assert_eq!(tokens[25].kind, TokenTipo::ParenAbrir);
-        assert_eq!(tokens[26].kind, TokenTipo::Numero(5));
+        assert_eq!(tokens[24].tipo, TokenTipo::Repetir);
+        assert_eq!(tokens[25].tipo, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[26].tipo, TokenTipo::Numero(5));
     }
 
     #[test]
     fn test_tokenize_clase() {
         let fuente = "clase Persona { }";
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Clase);
+        assert_eq!(tokens[0].tipo, TokenTipo::Clase);
         assert_eq!(
-            tokens[1].kind,
+            tokens[1].tipo,
             TokenTipo::Identificador("Persona".to_string())
         );
     }
@@ -1374,31 +1368,31 @@ mod tests {
     #[test]
     fn test_tokenize_ownership() {
         let fuente = "prestado &x";
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Prestado);
-        assert_eq!(tokens[1].kind, TokenTipo::Amp);
-        assert_eq!(tokens[2].kind, TokenTipo::Identificador("x".to_string()));
+        assert_eq!(tokens[0].tipo, TokenTipo::Prestado);
+        assert_eq!(tokens[1].tipo, TokenTipo::Amp);
+        assert_eq!(tokens[2].tipo, TokenTipo::Identificador("x".to_string()));
     }
 
     #[test]
     fn test_tokenize_escribir() {
         let fuente = "escribir(\"Hola mundo\")";
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Escribir);
-        assert_eq!(tokens[1].kind, TokenTipo::ParenAbrir);
-        assert_eq!(tokens[2].kind, TokenTipo::Texto("Hola mundo".to_string()));
-        assert_eq!(tokens[3].kind, TokenTipo::ParenCerrar);
+        assert_eq!(tokens[0].tipo, TokenTipo::Escribir);
+        assert_eq!(tokens[1].tipo, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[2].tipo, TokenTipo::Texto("Hola mundo".to_string()));
+        assert_eq!(tokens[3].tipo, TokenTipo::ParenCerrar);
     }
 
     #[test]
     fn test_tokenize_comentarios() {
         let fuente = "variable x = 5 // esto es un comentario\ny = 3";
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Variable);
-        assert_eq!(tokens[4].kind, TokenTipo::Identificador("y".to_string()));
+        assert_eq!(tokens[0].tipo, TokenTipo::Variable);
+        assert_eq!(tokens[4].tipo, TokenTipo::Identificador("y".to_string()));
     }
 
     #[test]
@@ -1406,13 +1400,13 @@ mod tests {
         // Un `#` seguido de un `//` no debe lexear el `//` como dos divisiones
         // ni el texto del comentario como código (bug de `next_token`).
         let fuente = "#\n// hola mundo\nvariable x = 5";
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Variable);
+        assert_eq!(tokens[0].tipo, TokenTipo::Variable);
         assert!(
             !tokens
                 .iter()
-                .any(|t| matches!(&t.kind, TokenTipo::Identificador(n) if n == "hola")),
+                .any(|t| matches!(&t.tipo, TokenTipo::Identificador(n) if n == "hola")),
             "el texto del comentario no debe ser un identificador: {tokens:?}"
         );
     }
@@ -1421,11 +1415,11 @@ mod tests {
     #[allow(clippy::approx_constant)]
     fn test_tokenize_numeros() {
         let fuente = "42 2.5";
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Numero(42));
+        assert_eq!(tokens[0].tipo, TokenTipo::Numero(42));
         assert_eq!(
-            tokens[1].kind,
+            tokens[1].tipo,
             TokenTipo::Decimal {
                 valor: 2.5,
                 coeff: 25,
@@ -1437,18 +1431,18 @@ mod tests {
     #[test]
     fn test_tokenize_operadores_relacionales() {
         let fuente = ">= <= == !=";
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::MayorIgual);
-        assert_eq!(tokens[1].kind, TokenTipo::MenorIgual);
-        assert_eq!(tokens[2].kind, TokenTipo::IgualIgual);
-        assert_eq!(tokens[3].kind, TokenTipo::Diferente);
+        assert_eq!(tokens[0].tipo, TokenTipo::MayorIgual);
+        assert_eq!(tokens[1].tipo, TokenTipo::MenorIgual);
+        assert_eq!(tokens[2].tipo, TokenTipo::IgualIgual);
+        assert_eq!(tokens[3].tipo, TokenTipo::Diferente);
     }
 
     #[test]
     fn test_tokenize_error_cadena_sin_cerrar() {
         let fuente = "variable msg = \"hola";
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let resultado = lexer.tokenize();
         assert!(resultado.is_err());
     }
@@ -1460,182 +1454,182 @@ mod tests {
     #[test]
     fn texto_interpolacion_simple() {
         let fuente = r#"escribir("Hola ${nombre}")"#;
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Escribir);
-        assert_eq!(tokens[1].kind, TokenTipo::ParenAbrir);
-        assert_eq!(tokens[2].kind, TokenTipo::Texto("Hola ".to_string()));
+        assert_eq!(tokens[0].tipo, TokenTipo::Escribir);
+        assert_eq!(tokens[1].tipo, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[2].tipo, TokenTipo::Texto("Hola ".to_string()));
         assert_eq!(
-            tokens[3].kind,
+            tokens[3].tipo,
             TokenTipo::Identificador("nombre".to_string())
         );
-        assert_eq!(tokens[4].kind, TokenTipo::Texto("".to_string()));
-        assert_eq!(tokens[5].kind, TokenTipo::ParenCerrar);
-        assert_eq!(tokens[6].kind, TokenTipo::EOF);
+        assert_eq!(tokens[4].tipo, TokenTipo::Texto("".to_string()));
+        assert_eq!(tokens[5].tipo, TokenTipo::ParenCerrar);
+        assert_eq!(tokens[6].tipo, TokenTipo::EOF);
     }
 
     #[test]
     fn texto_interpolacion_multiple() {
         let fuente = r#"escribir("Hola ${nombre}, edad ${edad}")"#;
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Escribir);
-        assert_eq!(tokens[1].kind, TokenTipo::ParenAbrir);
-        assert_eq!(tokens[2].kind, TokenTipo::Texto("Hola ".to_string()));
+        assert_eq!(tokens[0].tipo, TokenTipo::Escribir);
+        assert_eq!(tokens[1].tipo, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[2].tipo, TokenTipo::Texto("Hola ".to_string()));
         assert_eq!(
-            tokens[3].kind,
+            tokens[3].tipo,
             TokenTipo::Identificador("nombre".to_string())
         );
-        assert_eq!(tokens[4].kind, TokenTipo::Texto(", edad ".to_string()));
-        assert_eq!(tokens[5].kind, TokenTipo::Identificador("edad".to_string()));
-        assert_eq!(tokens[6].kind, TokenTipo::Texto("".to_string()));
-        assert_eq!(tokens[7].kind, TokenTipo::ParenCerrar);
+        assert_eq!(tokens[4].tipo, TokenTipo::Texto(", edad ".to_string()));
+        assert_eq!(tokens[5].tipo, TokenTipo::Identificador("edad".to_string()));
+        assert_eq!(tokens[6].tipo, TokenTipo::Texto("".to_string()));
+        assert_eq!(tokens[7].tipo, TokenTipo::ParenCerrar);
     }
 
     #[test]
     fn texto_sin_interpolacion() {
         let fuente = r#"escribir("Hola mundo")"#;
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Escribir);
-        assert_eq!(tokens[1].kind, TokenTipo::ParenAbrir);
-        assert_eq!(tokens[2].kind, TokenTipo::Texto("Hola mundo".to_string()));
-        assert_eq!(tokens[3].kind, TokenTipo::ParenCerrar);
+        assert_eq!(tokens[0].tipo, TokenTipo::Escribir);
+        assert_eq!(tokens[1].tipo, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[2].tipo, TokenTipo::Texto("Hola mundo".to_string()));
+        assert_eq!(tokens[3].tipo, TokenTipo::ParenCerrar);
     }
 
     #[test]
     fn texto_interpolacion_escapada() {
         let fuente = r#"escribir("Hola \${nombre}")"#;
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
         // \${ debe tratarse como literal ${, sin interpolar
-        assert_eq!(tokens[0].kind, TokenTipo::Escribir);
-        assert_eq!(tokens[1].kind, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[0].tipo, TokenTipo::Escribir);
+        assert_eq!(tokens[1].tipo, TokenTipo::ParenAbrir);
         assert_eq!(
-            tokens[2].kind,
+            tokens[2].tipo,
             TokenTipo::Texto("Hola ${nombre}".to_string())
         );
-        assert_eq!(tokens[3].kind, TokenTipo::ParenCerrar);
+        assert_eq!(tokens[3].tipo, TokenTipo::ParenCerrar);
     }
 
     #[test]
     fn texto_llave_literal() {
         // `{` sin `$` es un carácter literal (no interpolación directa).
         let fuente = r#"escribir("funcion f() -> ${tipo} {\n")"#;
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Escribir);
-        assert_eq!(tokens[1].kind, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[0].tipo, TokenTipo::Escribir);
+        assert_eq!(tokens[1].tipo, TokenTipo::ParenAbrir);
         assert_eq!(
-            tokens[2].kind,
+            tokens[2].tipo,
             TokenTipo::Texto("funcion f() -> ".to_string())
         );
-        assert_eq!(tokens[3].kind, TokenTipo::Identificador("tipo".to_string()));
-        assert_eq!(tokens[4].kind, TokenTipo::Texto(" {\n".to_string()));
-        assert_eq!(tokens[5].kind, TokenTipo::ParenCerrar);
+        assert_eq!(tokens[3].tipo, TokenTipo::Identificador("tipo".to_string()));
+        assert_eq!(tokens[4].tipo, TokenTipo::Texto(" {\n".to_string()));
+        assert_eq!(tokens[5].tipo, TokenTipo::ParenCerrar);
     }
 
     #[test]
     fn texto_llaves_literales_simples() {
         // Un string con llaves literales y sin interpolación se preserva tal cual.
         let fuente = r#"escribir("{ \"clave\": 1 }")"#;
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Escribir);
-        assert_eq!(tokens[1].kind, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[0].tipo, TokenTipo::Escribir);
+        assert_eq!(tokens[1].tipo, TokenTipo::ParenAbrir);
         assert_eq!(
-            tokens[2].kind,
+            tokens[2].tipo,
             TokenTipo::Texto("{ \"clave\": 1 }".to_string())
         );
-        assert_eq!(tokens[3].kind, TokenTipo::ParenCerrar);
+        assert_eq!(tokens[3].tipo, TokenTipo::ParenCerrar);
     }
 
     #[test]
     fn texto_interpolacion_doble_dolar() {
         let fuente = r#"escribir("$${nombre}")"#;
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
         // $$ debe producir $ literal, y luego ${nombre} es interpolación
-        assert_eq!(tokens[0].kind, TokenTipo::Escribir);
-        assert_eq!(tokens[1].kind, TokenTipo::ParenAbrir);
-        assert_eq!(tokens[2].kind, TokenTipo::Texto("$".to_string()));
+        assert_eq!(tokens[0].tipo, TokenTipo::Escribir);
+        assert_eq!(tokens[1].tipo, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[2].tipo, TokenTipo::Texto("$".to_string()));
         assert_eq!(
-            tokens[3].kind,
+            tokens[3].tipo,
             TokenTipo::Identificador("nombre".to_string())
         );
-        assert_eq!(tokens[4].kind, TokenTipo::Texto("".to_string()));
-        assert_eq!(tokens[5].kind, TokenTipo::ParenCerrar);
+        assert_eq!(tokens[4].tipo, TokenTipo::Texto("".to_string()));
+        assert_eq!(tokens[5].tipo, TokenTipo::ParenCerrar);
     }
 
     #[test]
     fn texto_interpolacion_con_expresion() {
         let fuente = r#"escribir("Resultado: ${a + b}")"#;
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Escribir);
-        assert_eq!(tokens[1].kind, TokenTipo::ParenAbrir);
-        assert_eq!(tokens[2].kind, TokenTipo::Texto("Resultado: ".to_string()));
-        assert_eq!(tokens[3].kind, TokenTipo::Identificador("a".to_string()));
-        assert_eq!(tokens[4].kind, TokenTipo::Mas);
-        assert_eq!(tokens[5].kind, TokenTipo::Identificador("b".to_string()));
-        assert_eq!(tokens[6].kind, TokenTipo::Texto("".to_string()));
-        assert_eq!(tokens[7].kind, TokenTipo::ParenCerrar);
+        assert_eq!(tokens[0].tipo, TokenTipo::Escribir);
+        assert_eq!(tokens[1].tipo, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[2].tipo, TokenTipo::Texto("Resultado: ".to_string()));
+        assert_eq!(tokens[3].tipo, TokenTipo::Identificador("a".to_string()));
+        assert_eq!(tokens[4].tipo, TokenTipo::Mas);
+        assert_eq!(tokens[5].tipo, TokenTipo::Identificador("b".to_string()));
+        assert_eq!(tokens[6].tipo, TokenTipo::Texto("".to_string()));
+        assert_eq!(tokens[7].tipo, TokenTipo::ParenCerrar);
     }
 
     #[test]
     fn texto_interpolacion_con_acceso_miembro() {
         let fuente = r#"escribir("${persona.nombre}")"#;
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Escribir);
-        assert_eq!(tokens[1].kind, TokenTipo::ParenAbrir);
-        assert_eq!(tokens[2].kind, TokenTipo::Texto("".to_string()));
+        assert_eq!(tokens[0].tipo, TokenTipo::Escribir);
+        assert_eq!(tokens[1].tipo, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[2].tipo, TokenTipo::Texto("".to_string()));
         assert_eq!(
-            tokens[3].kind,
+            tokens[3].tipo,
             TokenTipo::Identificador("persona".to_string())
         );
-        assert_eq!(tokens[4].kind, TokenTipo::Punto);
+        assert_eq!(tokens[4].tipo, TokenTipo::Punto);
         assert_eq!(
-            tokens[5].kind,
+            tokens[5].tipo,
             TokenTipo::Identificador("nombre".to_string())
         );
-        assert_eq!(tokens[6].kind, TokenTipo::Texto("".to_string()));
-        assert_eq!(tokens[7].kind, TokenTipo::ParenCerrar);
+        assert_eq!(tokens[6].tipo, TokenTipo::Texto("".to_string()));
+        assert_eq!(tokens[7].tipo, TokenTipo::ParenCerrar);
     }
 
     #[test]
     fn texto_interpolacion_con_funcion() {
         let fuente = r#"escribir("${saludar(nombre)}")"#;
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Escribir);
-        assert_eq!(tokens[1].kind, TokenTipo::ParenAbrir);
-        assert_eq!(tokens[2].kind, TokenTipo::Texto("".to_string()));
+        assert_eq!(tokens[0].tipo, TokenTipo::Escribir);
+        assert_eq!(tokens[1].tipo, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[2].tipo, TokenTipo::Texto("".to_string()));
         assert_eq!(
-            tokens[3].kind,
+            tokens[3].tipo,
             TokenTipo::Identificador("saludar".to_string())
         );
-        assert_eq!(tokens[4].kind, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[4].tipo, TokenTipo::ParenAbrir);
         assert_eq!(
-            tokens[5].kind,
+            tokens[5].tipo,
             TokenTipo::Identificador("nombre".to_string())
         );
-        assert_eq!(tokens[6].kind, TokenTipo::ParenCerrar);
-        assert_eq!(tokens[7].kind, TokenTipo::Texto("".to_string()));
-        assert_eq!(tokens[8].kind, TokenTipo::ParenCerrar);
+        assert_eq!(tokens[6].tipo, TokenTipo::ParenCerrar);
+        assert_eq!(tokens[7].tipo, TokenTipo::Texto("".to_string()));
+        assert_eq!(tokens[8].tipo, TokenTipo::ParenCerrar);
     }
 
     #[test]
     fn texto_interpolacion_vacia() {
         let fuente = r#"escribir("${x}")"#;
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize().unwrap();
-        assert_eq!(tokens[0].kind, TokenTipo::Escribir);
-        assert_eq!(tokens[1].kind, TokenTipo::ParenAbrir);
-        assert_eq!(tokens[2].kind, TokenTipo::Texto("".to_string()));
-        assert_eq!(tokens[3].kind, TokenTipo::Identificador("x".to_string()));
-        assert_eq!(tokens[4].kind, TokenTipo::Texto("".to_string()));
-        assert_eq!(tokens[5].kind, TokenTipo::ParenCerrar);
+        assert_eq!(tokens[0].tipo, TokenTipo::Escribir);
+        assert_eq!(tokens[1].tipo, TokenTipo::ParenAbrir);
+        assert_eq!(tokens[2].tipo, TokenTipo::Texto("".to_string()));
+        assert_eq!(tokens[3].tipo, TokenTipo::Identificador("x".to_string()));
+        assert_eq!(tokens[4].tipo, TokenTipo::Texto("".to_string()));
+        assert_eq!(tokens[5].tipo, TokenTipo::ParenCerrar);
     }
 }
 
@@ -1807,12 +1801,12 @@ pub fn extraer_comentarios(fuente: &str) -> Vec<Comentario> {
     // Tokens significativos (sin doc comments ni EOF) para asociar cada
     // comentario con el token que lo sigue.
     let mut tokens: Vec<(usize, usize, String)> = Vec::new();
-    if let Ok(lista) = Lexer::new(fuente).tokenize() {
+    if let Ok(lista) = Lexer::nuevo(fuente).tokenize() {
         for t in lista {
-            if matches!(t.kind, TokenTipo::DocComment(_) | TokenTipo::EOF) {
+            if matches!(t.tipo, TokenTipo::DocComment(_) | TokenTipo::EOF) {
                 continue;
             }
-            tokens.push((t.linea, t.columna, format!("{:?}", t.kind)));
+            tokens.push((t.linea, t.columna, format!("{:?}", t.tipo)));
         }
     }
 

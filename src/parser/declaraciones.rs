@@ -13,7 +13,7 @@ impl Parser {
     }
 
     /// Parsea el programa completo
-    pub fn parse(&mut self) -> Result<Programa, Vec<ErrorForja>> {
+    pub fn parsear(&mut self) -> Result<Programa, Vec<ErrorForja>> {
         let mut declaraciones = Vec::new();
 
         while !self.es_eof() {
@@ -71,12 +71,12 @@ impl Parser {
         let mut atributos = Vec::new();
         while self.coincide(TokenTipo::Arroba) {
             self.avanzar(); // consume @
-            if let TokenTipo::Identificador(nombre) = self.peek().kind.clone() {
+            if let TokenTipo::Identificador(nombre) = self.peek().tipo.clone() {
                 self.avanzar(); // consume nombre del atributo
                 let argumentos = if self.coincide(TokenTipo::ParenAbrir) {
                     self.avanzar(); // consume (
                     let mut args = Vec::new();
-                    while let TokenTipo::Identificador(arg) = self.peek().kind.clone() {
+                    while let TokenTipo::Identificador(arg) = self.peek().tipo.clone() {
                         args.push(arg);
                         self.avanzar();
                         if self.coincide(TokenTipo::Coma) {
@@ -130,14 +130,14 @@ impl Parser {
         // Recolectar atributos antes de parsear la declaración
         let atributos = self.parsear_atributos();
 
-        let mut decl = match self.peek().kind {
+        let mut decl = match self.peek().tipo {
             TokenTipo::Variable | TokenTipo::Constante => self.parsear_declaracion_variable(),
             TokenTipo::Funcion => {
                 // 'funcion' puede ser inicio de declaración de función O llamada a función
                 // (ej: funcion() como parámetro callback). Verificamos si el siguiente
                 // token es '(' para distinguir: funcion() = llamada, funcion nombre = decl.
                 if self.pos + 1 < self.tokens.len()
-                    && self.tokens[self.pos + 1].kind == TokenTipo::ParenAbrir
+                    && self.tokens[self.pos + 1].tipo == TokenTipo::ParenAbrir
                 {
                     match self.parsear_expresion_sentencia() {
                         Ok(r) => Ok(r),
@@ -169,7 +169,7 @@ impl Parser {
                 // Detectar si es "importar externa" o "importar" normal
                 if self.pos + 1 < self.tokens.len() {
                     let next = &self.tokens[self.pos + 1];
-                    if next.kind == TokenTipo::Externo {
+                    if next.tipo == TokenTipo::Externo {
                         self.parsear_importar_externa()
                     } else {
                         self.parsear_importar()
@@ -190,7 +190,7 @@ impl Parser {
                 // el keyword como identificador: fallaba y partía la asignación
                 // en dos sentencias (`tipo` y `valor`), perdiendo el `=`.
                 if self.pos + 1 < self.tokens.len()
-                    && self.tokens[self.pos + 1].kind == TokenTipo::Igual
+                    && self.tokens[self.pos + 1].tipo == TokenTipo::Igual
                 {
                     let tok = self.peek().clone();
                     let (linea, columna) = (tok.linea, tok.columna);
@@ -218,7 +218,7 @@ impl Parser {
                 // se propaga. Recuperar en silencio generaba programas vacíos
                 // sin diagnóstico: `escribir(hola(` no hacía nada ni avisaba.
                 if matches!(
-                    self.peek().kind,
+                    self.peek().tipo,
                     TokenTipo::Identificador(_)
                         | TokenTipo::Escribir
                         | TokenTipo::Este
@@ -526,7 +526,7 @@ impl Parser {
         let mut post = Vec::new();
 
         loop {
-            match self.peek().kind {
+            match self.peek().tipo {
                 TokenTipo::Requiere => {
                     self.avanzar();
                     let condicion = self.parsear_expresion()?;
@@ -550,7 +550,7 @@ impl Parser {
     pub(crate) fn parsear_mensaje_contrato(&mut self) -> Option<String> {
         if self.coincide(TokenTipo::Coma) {
             self.avanzar();
-            if let TokenTipo::Texto(ref mensaje) = self.peek().kind {
+            if let TokenTipo::Texto(ref mensaje) = self.peek().tipo {
                 let mensaje = mensaje.clone();
                 self.avanzar();
                 return Some(mensaje);

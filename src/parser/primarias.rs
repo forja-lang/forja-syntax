@@ -6,14 +6,14 @@ impl Parser {
         if self.coincide(TokenTipo::LiteralExacto(0, 0))
             || self.coincide(TokenTipo::LiteralExacto(i128::MIN, 0))
         {
-            if let TokenTipo::LiteralExacto(coeff, scale) = self.peek().kind {
+            if let TokenTipo::LiteralExacto(coeff, scale) = self.peek().tipo {
                 self.avanzar();
                 return Ok(Expresion::LiteralExacto(coeff, scale));
             }
         }
 
         if self.coincide(TokenTipo::Numero(0)) || self.coincide(TokenTipo::Numero(i64::MIN)) {
-            if let TokenTipo::Numero(n) = self.peek().kind {
+            if let TokenTipo::Numero(n) = self.peek().tipo {
                 self.avanzar();
                 return Ok(Expresion::LiteralNumero(n));
             }
@@ -24,7 +24,7 @@ impl Parser {
             coeff: 0,
             escala: 0,
         }) {
-            if let TokenTipo::Decimal { valor, .. } = self.peek().kind.clone() {
+            if let TokenTipo::Decimal { valor, .. } = self.peek().tipo.clone() {
                 self.avanzar();
                 return Ok(Expresion::LiteralDecimal(valor));
             }
@@ -33,7 +33,7 @@ impl Parser {
         if self.coincide(TokenTipo::Texto(String::new()))
             || self.coincide(TokenTipo::Texto("".to_string()))
         {
-            if let TokenTipo::Texto(ref s) = self.peek().kind {
+            if let TokenTipo::Texto(ref s) = self.peek().tipo {
                 let s = s.clone();
                 let linea_texto = self.peek().linea;
                 self.avanzar();
@@ -49,7 +49,7 @@ impl Parser {
 
         // Caracter literal: 'A' → valor ASCII como i64
         if self.coincide(TokenTipo::Caracter(' ')) {
-            if let TokenTipo::Caracter(c) = self.peek().kind.clone() {
+            if let TokenTipo::Caracter(c) = self.peek().tipo.clone() {
                 self.avanzar();
                 return Ok(Expresion::LiteralNumero(c as i64));
             }
@@ -143,7 +143,7 @@ impl Parser {
         if self.coincide(TokenTipo::Identificador(String::new()))
             || self.coincide(TokenTipo::Identificador("".to_string()))
         {
-            let nombre = if let TokenTipo::Identificador(ref id) = self.peek().kind {
+            let nombre = if let TokenTipo::Identificador(ref id) = self.peek().tipo {
                 id.clone()
             } else {
                 unreachable!()
@@ -214,7 +214,7 @@ impl Parser {
         if self.coincide(TokenTipo::Nuevo) {
             // nuevo como nombre de variable si NO sigue un Identificador (nombre de clase)
             let es_instanciacion = self.pos + 1 < self.tokens.len()
-                && matches!(&self.tokens[self.pos + 1].kind, TokenTipo::Identificador(_));
+                && matches!(&self.tokens[self.pos + 1].tipo, TokenTipo::Identificador(_));
             if es_instanciacion {
                 return self.parsear_instanciacion();
             }
@@ -360,7 +360,7 @@ impl Parser {
         ];
         for kw in &soft_keywords {
             if self.coincide(kw.clone()) {
-                let nombre = self.peek().kind.to_string();
+                let nombre = self.peek().tipo.to_string();
                 let (id_linea, id_columna) = (self.peek().linea, self.peek().columna);
                 self.avanzar();
                 return self.parsear_llamada_o_acceso(Expresion::Identificador {
@@ -376,7 +376,7 @@ impl Parser {
             self.linea_actual(),
             self.columna_actual(),
             Span::punto(self.columna_actual()),
-            &format!("Expresión inesperada: {}", self.peek().kind),
+            &format!("Expresión inesperada: {}", self.peek().tipo),
             "Revisá la sintaxis de la expresión. ¿Falta un operador o un paréntesis?",
         ))
     }
@@ -392,16 +392,16 @@ impl Parser {
         }
         // `->` después de un texto es la flecha de un `caso`, no una
         // interpolación: sin esto `caso "hola" -> { … }` rompía el match.
-        if matches!(self.peek().kind, TokenTipo::Menos)
+        if matches!(self.peek().tipo, TokenTipo::Menos)
             && self
                 .peek_siguiente()
-                .map(|t| matches!(t.kind, TokenTipo::Mayor))
+                .map(|t| matches!(t.tipo, TokenTipo::Mayor))
                 .unwrap_or(false)
         {
             return false;
         }
         matches!(
-            &self.peek().kind,
+            &self.peek().tipo,
             TokenTipo::Identificador(_)
                 | TokenTipo::Numero(_)
                 | TokenTipo::Decimal { .. }
@@ -440,7 +440,7 @@ impl Parser {
 
             // Si el siguiente token es otro Texto, concatenarlo también
             if self.coincide(TokenTipo::Texto(String::new())) {
-                if let TokenTipo::Texto(ref s) = self.peek().kind {
+                if let TokenTipo::Texto(ref s) = self.peek().tipo {
                     let s = s.clone();
                     self.avanzar();
                     expr = Expresion::Binaria {
@@ -508,7 +508,7 @@ impl Parser {
         let mut depth_corchete = 0;
         let mut depth_llave = 0;
         while idx < self.tokens.len() {
-            match &self.tokens[idx].kind {
+            match &self.tokens[idx].tipo {
                 TokenTipo::PuntoComa | TokenTipo::EOF => break,
                 TokenTipo::DosPuntos
                     if depth_paren == 0 && depth_corchete == 0 && depth_llave == 0 =>
@@ -569,8 +569,8 @@ impl Parser {
         // Verificar si < va seguido de un identificador tipo y >
         if self.coincide(TokenTipo::Menor) && self.pos + 3 < self.tokens.len() {
             let puede_ser_generico =
-                matches!(&self.tokens[self.pos + 1].kind, TokenTipo::Identificador(_))
-                    && matches!(&self.tokens[self.pos + 2].kind, TokenTipo::Mayor);
+                matches!(&self.tokens[self.pos + 1].tipo, TokenTipo::Identificador(_))
+                    && matches!(&self.tokens[self.pos + 2].tipo, TokenTipo::Mayor);
             if puede_ser_generico {
                 self.avanzar(); // consumir <
                 self.avanzar(); // consumir Tipo
@@ -656,7 +656,7 @@ impl Parser {
             self.avanzar(); // consumir <
             let mut depth = 1;
             while depth > 0 && !self.es_eof() {
-                match self.peek().kind {
+                match self.peek().tipo {
                     TokenTipo::Mayor => {
                         self.avanzar();
                         depth -= 1;
@@ -754,7 +754,7 @@ impl Parser {
                 // {clave = valor} (estilo Lua) o {clave: valor}: si el primer
                 // token es un identificador y lo sigue '=' o ':', la clave es
                 // el texto de ese identificador.
-                let clave_sin_comillas = matches!(self.peek().kind, TokenTipo::Identificador(_))
+                let clave_sin_comillas = matches!(self.peek().tipo, TokenTipo::Identificador(_))
                     && {
                         let saved = self.pos;
                         self.avanzar();
@@ -767,7 +767,7 @@ impl Parser {
                 if clave_sin_comillas {
                     self.avanzar(); // consumir identificador
                     let nombre =
-                        if let TokenTipo::Identificador(n) = &self.tokens[self.pos - 1].kind {
+                        if let TokenTipo::Identificador(n) = &self.tokens[self.pos - 1].tipo {
                             n.clone()
                         } else {
                             String::new()

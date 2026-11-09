@@ -277,7 +277,7 @@ pub enum Expresion {
     },
     /// Asignación por índice como expresión (ej: arr[i] = valor)
     /// Retorna el valor asignado
-    ArraySet {
+    ArregloFijar {
         array: Box<Expresion>,
         valor: Box<Expresion>,
     },

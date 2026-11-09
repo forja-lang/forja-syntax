@@ -125,13 +125,13 @@ impl Parser {
                         indice: Box::new(indice2),
                     };
                     // `m[i][j] = valor`. Los arreglos son referencias,
-                    // así que se escribe en el arreglo interno: `ArraySet` sobre
+                    // así que se escribe en el arreglo interno: `ArregloFijar` sobre
                     // el `Index` exterior. Antes la asignación se descartaba en
                     // silencio (las matrices 2D de los ejemplos no se llenaban).
                     if self.coincide(TokenTipo::Igual) {
                         self.avanzar();
                         let valor = self.parsear_expresion()?;
-                        return Ok(Some(Declaracion::Expresion(Expresion::ArraySet {
+                        return Ok(Some(Declaracion::Expresion(Expresion::ArregloFijar {
                             array: Box::new(expr),
                             valor: Box::new(valor),
                         })));
@@ -282,7 +282,7 @@ impl Parser {
                 if self.coincide(TokenTipo::Igual) {
                     self.avanzar();
                     let valor = self.parsear_expresion()?;
-                    return Ok(Some(Declaracion::Expresion(Expresion::ArraySet {
+                    return Ok(Some(Declaracion::Expresion(Expresion::ArregloFijar {
                         array: Box::new(Expresion::Index {
                             objeto: Box::new(Expresion::AccesoMiembro {
                                 objeto: Box::new(Expresion::Identificador {
@@ -329,7 +329,7 @@ impl Parser {
                                 }),
                                 indice: Box::new(indice2),
                             };
-                            return Ok(Some(Declaracion::Expresion(Expresion::ArraySet {
+                            return Ok(Some(Declaracion::Expresion(Expresion::ArregloFijar {
                                 array: Box::new(full_index),
                                 valor: Box::new(valor),
                             })));
@@ -454,7 +454,7 @@ impl Parser {
     /// Consume un operador de asignación compuesta y devuelve el operador
     /// aritmético equivalente (`+=` → `+`, etc.). Si no hay, no consume nada.
     pub(crate) fn tomar_operador_compuesto(&mut self) -> Option<Operador> {
-        let operador = match self.peek().kind {
+        let operador = match self.peek().tipo {
             TokenTipo::MasIgual => Operador::Suma,
             TokenTipo::MenosIgual => Operador::Resta,
             TokenTipo::PorIgual => Operador::Multiplicacion,
@@ -496,7 +496,7 @@ impl Parser {
                         Span::punto(self.columna_actual()),
                         &format!(
                             "Expresión inesperada en asignación compuesta: {} ...",
-                            self.peek().kind
+                            self.peek().tipo
                         ),
                         "Solo se puede asignar a una variable, campo o índice (arr[i]).",
                     ));
@@ -516,7 +516,7 @@ impl Parser {
                 campo: miembro,
                 valor: Box::new(valor),
             }),
-            Expresion::Index { .. } => Ok(Expresion::ArraySet {
+            Expresion::Index { .. } => Ok(Expresion::ArregloFijar {
                 array: Box::new(expr),
                 valor: Box::new(valor),
             }),
@@ -525,7 +525,7 @@ impl Parser {
                 self.linea_actual(),
                 self.columna_actual(),
                 Span::punto(self.columna_actual()),
-                &format!("Expresión inesperada: {} = ...", self.peek().kind),
+                &format!("Expresión inesperada: {} = ...", self.peek().tipo),
                 "Solo se puede asignar a una variable, campo o índice (arr[i]).",
             )),
         }
@@ -558,7 +558,7 @@ impl Parser {
     /// línea que el operando anterior: así `x = 5` seguido de una línea
     /// `y = 10` no se confunde con un `y` lógico.
     pub(crate) fn coincide_operador_palabra(&self, palabra: &str) -> bool {
-        matches!(&self.peek().kind, TokenTipo::Identificador(n) if n == palabra)
+        matches!(&self.peek().tipo, TokenTipo::Identificador(n) if n == palabra)
             && self.pos > 0
             && self.tokens[self.pos - 1].linea == self.peek().linea
     }
@@ -624,7 +624,7 @@ impl Parser {
             || self.coincide(TokenTipo::MayorIgual)
             || self.coincide(TokenTipo::MenorIgual)
         {
-            let operador = match self.peek().kind {
+            let operador = match self.peek().tipo {
                 TokenTipo::Mayor => {
                     self.avanzar();
                     Operador::Mayor
@@ -718,7 +718,7 @@ impl Parser {
             self.avanzar();
             // Si sigue un número, crear literal negativo
             if self.coincide(TokenTipo::Numero(i64::MIN)) {
-                if let TokenTipo::Numero(n) = self.peek().kind {
+                if let TokenTipo::Numero(n) = self.peek().tipo {
                     self.avanzar();
                     return Ok(Expresion::LiteralNumero(-n));
                 }

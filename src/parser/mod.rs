@@ -51,12 +51,12 @@ impl Parser {
 
     /// Verifica si es EOF
     fn es_eof(&self) -> bool {
-        self.pos >= self.tokens.len() || self.peek().kind == TokenTipo::EOF
+        self.pos >= self.tokens.len() || self.peek().tipo == TokenTipo::EOF
     }
 
     /// Espera y consume un token de cierto tipo, o lanza error
-    fn esperar(&mut self, kind: TokenTipo, mensaje: &str) -> Result<(), ErrorForja> {
-        if self.coincide(kind) {
+    fn esperar(&mut self, tipo: TokenTipo, mensaje: &str) -> Result<(), ErrorForja> {
+        if self.coincide(tipo) {
             self.avanzar();
             Ok(())
         } else {
@@ -74,7 +74,7 @@ impl Parser {
     /// Espera un identificador y devuelve su nombre.
     /// También acepta palabras clave (soft keywords) que pueden usarse como nombres.
     fn esperar_identificador(&mut self, mensaje: &str) -> Result<String, ErrorForja> {
-        let token = self.peek().kind.clone();
+        let token = self.peek().tipo.clone();
         let nombre = match &token {
             TokenTipo::Identificador(name) => name.clone(),
             // Soft keywords: todos los keywords pueden usarse como nombres
@@ -126,7 +126,7 @@ impl Parser {
             return false;
         }
         matches!(
-            self.peek().kind,
+            self.peek().tipo,
             TokenTipo::Identificador(_)
                 | TokenTipo::Numero(_)
                 | TokenTipo::Decimal { .. }
@@ -156,7 +156,7 @@ impl Parser {
             // declaración `funcion nombre(` no.
             && self
                 .peek_siguiente()
-                .is_some_and(|t| t.kind == TokenTipo::ParenAbrir))
+                .is_some_and(|t| t.tipo == TokenTipo::ParenAbrir))
     }
 
     // ============================================================
@@ -308,7 +308,7 @@ impl Parser {
     /// - _                    → Ignorar
     /// - literal (42, "hola", verdadero, etc.) → Literal(expr)
     fn parsear_patron(&mut self) -> Result<Patron, ErrorForja> {
-        match &self.peek().kind {
+        match &self.peek().tipo {
             TokenTipo::Identificador(nombre) => {
                 let nombre = nombre.clone();
                 self.avanzar();
@@ -379,7 +379,7 @@ impl Parser {
                 Span::punto(self.columna_actual()),
                 &format!(
                     "Se esperaba un patrón, pero se encontró: {}",
-                    self.peek().kind
+                    self.peek().tipo
                 ),
                 "Usá un nombre de variante, un literal, o '_' para ignorar.",
             )),
@@ -435,7 +435,7 @@ impl Parser {
         if negativo {
             self.avanzar();
         }
-        match self.peek().kind.clone() {
+        match self.peek().tipo.clone() {
             TokenTipo::Decimal { coeff, escala, .. } => {
                 self.avanzar();
                 let coeff = if negativo { -coeff } else { coeff };
@@ -469,10 +469,10 @@ mod tests {
     use crate::lexer::Lexer;
 
     fn parsear_fuente(fuente: &str) -> Result<Programa, Vec<ErrorForja>> {
-        let mut lexer = Lexer::new(fuente);
+        let mut lexer = Lexer::nuevo(fuente);
         let tokens = lexer.tokenize()?;
         let mut parser = Parser::nuevo(tokens);
-        parser.parse()
+        parser.parsear()
     }
 
     #[test]

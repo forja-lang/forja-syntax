@@ -335,7 +335,7 @@ impl fmt::Display for TokenTipo {
 /// Un token con su tipo, lexema, línea y columna
 #[derive(Debug, Clone)]
 pub struct Token {
-    pub kind: TokenTipo,
+    pub tipo: TokenTipo,
     pub linea: usize,
     pub columna: usize,
     /// Rango de bytes en el archivo (se completa en `Lexer::tokenize`).
@@ -343,9 +343,9 @@ pub struct Token {
 }
 
 impl Token {
-    pub fn nuevo(kind: TokenTipo, linea: usize, columna: usize) -> Self {
+    pub fn nuevo(tipo: TokenTipo, linea: usize, columna: usize) -> Self {
         Token {
-            kind,
+            tipo,
             linea,
             columna,
             span: None,
@@ -358,7 +358,7 @@ impl fmt::Display for Token {
         write!(
             f,
             "Token({}, línea: {}, col: {})",
-            self.kind, self.linea, self.columna
+            self.tipo, self.linea, self.columna
         )
     }
 }

@@ -52,7 +52,7 @@ impl Parser {
                 Some(self.parsear_bloque()?)
             }
         } else if self.coincide_operador_palabra("o")
-            && self.peek_siguiente().map(|t| &t.kind) == Some(&TokenTipo::Si)
+            && self.peek_siguiente().map(|t| &t.tipo) == Some(&TokenTipo::Si)
         {
             self.avanzar(); // consume 'o'
             let anidado = self.parsear_si_expresion()?;
@@ -105,7 +105,7 @@ impl Parser {
                 Some(self.parsear_bloque()?)
             }
         } else if self.coincide_operador_palabra("o")
-            && self.peek_siguiente().map(|t| &t.kind) == Some(&TokenTipo::Si)
+            && self.peek_siguiente().map(|t| &t.tipo) == Some(&TokenTipo::Si)
         {
             self.avanzar(); // consume 'o'
             self.avanzar(); // consume 'si'
@@ -316,7 +316,7 @@ impl Parser {
     pub(crate) fn parsear_importar(&mut self) -> Result<Option<Declaracion>, ErrorForja> {
         self.avanzar(); // consume 'importar'
 
-        let ruta = match &self.peek().kind {
+        let ruta = match &self.peek().tipo {
             // importar "ruta" — con comillas. Se aceptan tanto rutas absolutas
             // como relativas (alias retrocompatible: `importar "std/io"` es
             // equivalente a `importar std/io`).
@@ -335,7 +335,7 @@ impl Parser {
             | TokenTipo::TipoExacto => {
                 let mut partes: Vec<String> = Vec::new();
                 loop {
-                    match &self.peek().kind {
+                    match &self.peek().tipo {
                         TokenTipo::Identificador(id) => {
                             partes.push(id.clone());
                             self.avanzar();
@@ -413,7 +413,7 @@ impl Parser {
         self.avanzar(); // consume 'importar'
         self.avanzar(); // consume 'externo'/'externa'
 
-        let ruta = match &self.peek().kind {
+        let ruta = match &self.peek().tipo {
             TokenTipo::Texto(s) => {
                 let ruta = s.clone();
                 self.avanzar();
@@ -554,7 +554,7 @@ impl Parser {
                         self.linea_actual(),
                         self.columna_actual(),
                         Span::punto(self.columna_actual()),
-                        &format!("Se esperaba '->' o '=' después del nombre en 'caso', pero se encontró: {}", self.peek().kind),
+                        &format!("Se esperaba '->' o '=' después del nombre en 'caso', pero se encontró: {}", self.peek().tipo),
                         "Usá: caso canal -> variable -> { ... } o caso variable = expresion { ... }",
                     ));
                 }
@@ -593,7 +593,7 @@ impl Parser {
                     self.linea_actual(),
                     self.columna_actual(),
                     Span::punto(self.columna_actual()),
-                    &format!("Se esperaba 'caso', 'tiempo' u 'otro' dentro de 'seleccionar', pero se encontró: {}", self.peek().kind),
+                    &format!("Se esperaba 'caso', 'tiempo' u 'otro' dentro de 'seleccionar', pero se encontró: {}", self.peek().tipo),
                     "Usá: seleccionar { caso canal -> variable -> { ... } tiempo 1000 { ... } otro -> { ... } }",
                 ));
             }
@@ -642,7 +642,7 @@ impl Parser {
         &mut self,
     ) -> Result<Option<Declaracion>, ErrorForja> {
         // Identificador: nombre o nombre.metodo() o nombre.campo = valor
-        if let TokenTipo::Identificador(nombre) = &self.peek().kind {
+        if let TokenTipo::Identificador(nombre) = &self.peek().tipo {
             let nombre = nombre.clone();
             let tok = self.peek().clone();
             let linea = tok.linea;
@@ -681,7 +681,7 @@ impl Parser {
         // nuevo como nombre de variable si NO sigue un Identificador (nombre de clase)
         if self.coincide(TokenTipo::Nuevo) {
             let es_instanciacion = self.pos + 1 < self.tokens.len()
-                && matches!(&self.tokens[self.pos + 1].kind, TokenTipo::Identificador(_));
+                && matches!(&self.tokens[self.pos + 1].tipo, TokenTipo::Identificador(_));
             if !es_instanciacion {
                 let tok = self.peek().clone();
                 let linea = tok.linea;

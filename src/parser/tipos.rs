@@ -9,7 +9,7 @@ impl Parser {
     /// Implementación interna de parsear_tipo (profundidad ya verificada)
     pub(crate) fn parsear_tipo_interno(&mut self) -> Result<Tipo, ErrorForja> {
         let token = self.peek().clone();
-        match token.kind {
+        match token.tipo {
             TokenTipo::TipoEntero => {
                 self.avanzar();
                 Ok(Tipo::Entero)
@@ -183,7 +183,7 @@ impl Parser {
     pub(crate) fn recolectar_doc_comments(&mut self) -> Option<String> {
         let mut partes = Vec::new();
         while self.coincide(TokenTipo::DocComment(String::new())) {
-            if let TokenTipo::DocComment(ref doc) = self.peek().kind {
+            if let TokenTipo::DocComment(ref doc) = self.peek().tipo {
                 partes.push(doc.clone());
                 self.avanzar();
             } else {
@@ -198,13 +198,13 @@ impl Parser {
     }
 
     /// Verifica si el token actual es de cierto tipo
-    pub(crate) fn coincide(&self, kind: TokenTipo) -> bool {
+    pub(crate) fn coincide(&self, tipo: TokenTipo) -> bool {
         if self.pos >= self.tokens.len() {
             return false;
         }
         // Para tipos con datos, comparamos variante (no el valor exacto)
-        let actual = &self.tokens[self.pos].kind;
-        std::mem::discriminant(actual) == std::mem::discriminant(&kind)
+        let actual = &self.tokens[self.pos].tipo;
+        std::mem::discriminant(actual) == std::mem::discriminant(&tipo)
     }
 
     /// Obtiene el token actual

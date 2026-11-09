@@ -316,7 +316,7 @@ fn recolectar_expr(expr: &Expresion, nombres: &mut HashSet<String>) {
             recolectar_expr(objeto, nombres);
             recolectar_expr(valor, nombres);
         }
-        Expresion::ArraySet { array, valor } => {
+        Expresion::ArregloFijar { array, valor } => {
             recolectar_expr(array, nombres);
             recolectar_expr(valor, nombres);
         }
@@ -587,7 +587,7 @@ fn reescribir_expr(expr: &mut Expresion, nombres: &HashSet<String>) {
             reescribir_expr(objeto, nombres);
             reescribir_expr(valor, nombres);
         }
-        Expresion::ArraySet { array, valor } => {
+        Expresion::ArregloFijar { array, valor } => {
             reescribir_expr(array, nombres);
             reescribir_expr(valor, nombres);
         }

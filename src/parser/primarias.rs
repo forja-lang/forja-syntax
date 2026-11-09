@@ -300,8 +300,23 @@ impl Parser {
         }
 
         // `resultado` - valor de retorno en postcondiciones (Design by Contract)
+        //
+        // Salvo que venga un `.`: ahí es el módulo `std/resultado`
+        // (`resultado.es_ok(x)`), que antes era imposible de usar porque el
+        // nombre colisionaba con la palabra reservada.
         if self.coincide(TokenTipo::ResultadoKw) {
+            let seguido_de_punto = self
+                .peek_siguiente()
+                .is_some_and(|t| t.tipo == TokenTipo::Punto);
+            let (id_linea, id_columna) = (self.peek().linea, self.peek().columna);
             self.avanzar();
+            if seguido_de_punto {
+                return self.parsear_llamada_o_acceso(Expresion::Identificador {
+                    nombre: "resultado".to_string(),
+                    linea: id_linea,
+                    columna: id_columna,
+                });
+            }
             return Ok(Expresion::Resultado);
         }
 

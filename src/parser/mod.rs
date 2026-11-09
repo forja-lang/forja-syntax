@@ -40,6 +40,32 @@ impl Parser {
         }
     }
 
+    /// Obtiene el token que está `n` posiciones adelante (0 = actual).
+    fn peek_en(&self, n: usize) -> Option<&Token> {
+        self.tokens.get(self.pos + n)
+    }
+
+    /// True si la `{` actual abre un literal de mapa y no un bloque.
+    ///
+    /// `retornar {"a": 1}` se parseaba como `retornar` + bloque y devolvía nulo.
+    /// Un bloque no puede empezar con una clave seguida de `:`, así que ese
+    /// lookahead alcanza para distinguirlos.
+    fn parece_mapa_literal(&self) -> bool {
+        if self.peek().tipo != TokenTipo::LlaveAbrir {
+            return false;
+        }
+        match self.peek_en(1).map(|t| &t.tipo) {
+            Some(TokenTipo::LlaveCerrar) => true,
+            Some(TokenTipo::Texto(_))
+            | Some(TokenTipo::Numero(_))
+            | Some(TokenTipo::Identificador(_))
+            | Some(TokenTipo::Este) => self
+                .peek_en(2)
+                .is_some_and(|t| t.tipo == TokenTipo::DosPuntos),
+            _ => false,
+        }
+    }
+
     /// Avanza al siguiente token y retorna el token anterior (clonado)
     fn avanzar(&mut self) -> Token {
         let token = self.peek().clone();

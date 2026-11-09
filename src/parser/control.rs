@@ -303,7 +303,7 @@ impl Parser {
     pub(crate) fn parsear_retornar(&mut self) -> Result<Option<Declaracion>, ErrorForja> {
         self.avanzar(); // consume 'retornar'
 
-        let valor = if self.es_inicio_expresion() {
+        let valor = if self.es_inicio_expresion() || self.parece_mapa_literal() {
             Some(self.parsear_expresion()?)
         } else {
             None

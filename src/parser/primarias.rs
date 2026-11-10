@@ -24,8 +24,18 @@ impl Parser {
             coeff: 0,
             escala: 0,
         }) {
-            if let TokenTipo::Decimal { valor, .. } = self.peek().tipo.clone() {
+            if let TokenTipo::Decimal {
+                valor,
+                coeff,
+                escala,
+            } = self.peek().tipo.clone()
+            {
                 self.avanzar();
+                // En un inicializador `Exacto` el literal se toma de los dígitos
+                // del fuente: pasar por f64 mete error (0.9 → 0.8999…).
+                if self.contexto_exacto {
+                    return Ok(Expresion::LiteralExacto(coeff, escala));
+                }
                 return Ok(Expresion::LiteralDecimal(valor));
             }
         }

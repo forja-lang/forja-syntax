@@ -9,6 +9,7 @@ impl Parser {
             profundidad: 0,
             profundidad_paren: 0,
             genericos: Vec::new(),
+            contexto_exacto: false,
         }
     }
 
@@ -388,13 +389,18 @@ impl Parser {
             if es_decimal_exacto(tipo.as_ref()) {
                 // El literal exacto sólo vale si el inicializador ES el literal:
                 // con `0.0 + 42` hay que parsear la expresión completa (antes se
-                // consumía `0.0` y se perdía el resto).
+                // consumía `0.0` y se perdía el resto). Dentro de la expresión,
+                // `contexto_exacto` hace que los decimales salgan de los dígitos.
                 let pos_inicial = self.pos;
                 match self.literal_decimal_exacto() {
                     Some(expresion) if !continua_expresion(&self.peek().tipo) => Some(expresion),
                     _ => {
                         self.pos = pos_inicial;
-                        Some(self.parsear_expresion()?)
+                        let previo = self.contexto_exacto;
+                        self.contexto_exacto = true;
+                        let r = self.parsear_expresion();
+                        self.contexto_exacto = previo;
+                        Some(r?)
                     }
                 }
             } else {

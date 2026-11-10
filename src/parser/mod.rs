@@ -20,6 +20,10 @@ pub struct Parser {
     profundidad_paren: usize,
     /// Parámetros genéricos de tipo visibles en este punto (`funcion f<T>`, `clase C<T>`).
     genericos: Vec<String>,
+    /// Estamos dentro del inicializador de un `Exacto`: los literales decimales
+    /// se construyen desde los dígitos del fuente (no desde el f64) para que
+    /// `variable x: Exacto = 1 - 0.9` dé `0.1` y no `0.0999…`.
+    contexto_exacto: bool,
 }
 
 /// Límite máximo de profundidad de recursión global del parser.

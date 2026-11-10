@@ -386,9 +386,16 @@ impl Parser {
             // shortcut: cubre el literal pelado; para expresiones hace falta
             // resolución dirigida por tipo en el checker (fase 1 del plan).
             if es_decimal_exacto(tipo.as_ref()) {
+                // El literal exacto sólo vale si el inicializador ES el literal:
+                // con `0.0 + 42` hay que parsear la expresión completa (antes se
+                // consumía `0.0` y se perdía el resto).
+                let pos_inicial = self.pos;
                 match self.literal_decimal_exacto() {
-                    Some(expresion) => Some(expresion),
-                    None => Some(self.parsear_expresion()?),
+                    Some(expresion) if !continua_expresion(&self.peek().tipo) => Some(expresion),
+                    _ => {
+                        self.pos = pos_inicial;
+                        Some(self.parsear_expresion()?)
+                    }
                 }
             } else {
                 Some(self.parsear_expresion()?)
@@ -1013,4 +1020,33 @@ impl Parser {
         }
         Ok(params)
     }
+}
+
+/// ¿Después del literal sigue algo que forma parte de la misma expresión?
+/// (`0.0 + 42`, `0.5 * n`, `x.longitud()`, `a[0]`, `f(?`)).
+fn continua_expresion(t: &TokenTipo) -> bool {
+    matches!(
+        t,
+        TokenTipo::Mas
+            | TokenTipo::Menos
+            | TokenTipo::Por
+            | TokenTipo::Dividido
+            | TokenTipo::Porcentaje
+            | TokenTipo::IgualIgual
+            | TokenTipo::Diferente
+            | TokenTipo::Menor
+            | TokenTipo::MenorIgual
+            | TokenTipo::Mayor
+            | TokenTipo::MayorIgual
+            | TokenTipo::Y
+            | TokenTipo::O
+            | TokenTipo::Punto
+            | TokenTipo::CorcheteAbrir
+            | TokenTipo::Interrogacion
+            | TokenTipo::MasIgual
+            | TokenTipo::MenosIgual
+            | TokenTipo::PorIgual
+            | TokenTipo::DivididoIgual
+            | TokenTipo::PorcentajeIgual
+    )
 }

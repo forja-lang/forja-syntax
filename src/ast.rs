@@ -201,6 +201,12 @@ pub enum Expresion {
         metodo: String,
         argumentos: Vec<Expresion>,
     },
+    /// Llamada a un valor invocable guardado en otra expresión
+    /// (ej: `m["clave"](args)`, `funciones[i](args)`).
+    Invocar {
+        destinatario: Box<Expresion>,
+        argumentos: Vec<Expresion>,
+    },
     /// Acceso a miembro (ej: objeto.metodo(), objeto.campo)
     AccesoMiembro {
         objeto: Box<Expresion>,

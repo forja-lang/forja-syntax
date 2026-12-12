@@ -345,55 +345,15 @@ impl Parser {
             return Ok(Expresion::Anterior(Box::new(expr)));
         }
 
-        // Palabras clave que pueden usarse como identificadores en expresiones
-        // (soft keywords: son keywords solo en contextos específicos)
-        let soft_keywords = [
-            TokenTipo::Otro,
-            TokenTipo::Tiempo,
-            TokenTipo::Implementa,
-            TokenTipo::Donde,
-            TokenTipo::Para,
-            TokenTipo::Caso,
-            TokenTipo::Seleccionar,
-            TokenTipo::Retornar,
-            TokenTipo::Importar,
-            TokenTipo::Hilo,
-            TokenTipo::Canal,
-            TokenTipo::Tipo,
-            TokenTipo::Funcion,
-            TokenTipo::Clase,
-            TokenTipo::Rasgo,
-            TokenTipo::Externo,
-            TokenTipo::Prestado,
-            TokenTipo::Constructor,
-            TokenTipo::Coincidir,
-            TokenTipo::Repetir,
-            TokenTipo::Mientras,
-            TokenTipo::Variable,
-            TokenTipo::Constante,
-            TokenTipo::Nuevo,
-            TokenTipo::Nulo,
-            TokenTipo::Verdadero,
-            TokenTipo::Falso,
-            TokenTipo::Este,
-            TokenTipo::Escribir,
-            TokenTipo::Leer,
-            TokenTipo::BD,
-            TokenTipo::Enviar,
-            TokenTipo::Recibir,
-            TokenTipo::Unir,
-        ];
-        for kw in &soft_keywords {
-            if self.coincide(kw.clone()) {
-                let nombre = self.peek().tipo.to_string();
-                let (id_linea, id_columna) = (self.peek().linea, self.peek().columna);
-                self.avanzar();
-                return self.parsear_llamada_o_acceso(Expresion::Identificador {
-                    nombre,
-                    linea: id_linea,
-                    columna: id_columna,
-                });
-            }
+        if es_identificador_soft(&self.peek().tipo) {
+            let nombre = self.peek().tipo.to_string();
+            let (id_linea, id_columna) = (self.peek().linea, self.peek().columna);
+            self.avanzar();
+            return self.parsear_llamada_o_acceso(Expresion::Identificador {
+                nombre,
+                linea: id_linea,
+                columna: id_columna,
+            });
         }
 
         Err(ErrorForja::con_codigo(
@@ -509,8 +469,10 @@ impl Parser {
                 if let Expresion::Identificador { nombre, .. } = expr {
                     expr = Expresion::LlamadaFuncion { nombre, argumentos };
                 } else {
-                    expr = Expresion::LlamadaFuncion {
-                        nombre: "anon".to_string(),
+                    // El callee no es un nombre: `m["k"](args)`, `fs[i](args)`.
+                    // Hay que conservarlo; la llamada es indirecta.
+                    expr = Expresion::Invocar {
+                        destinatario: Box::new(expr),
                         argumentos,
                     };
                 }
@@ -617,8 +579,8 @@ impl Parser {
 
             // Si es un acceso a miembro antes de los paréntesis, construimos una llamada a método
             // ej: objeto.metodo(args) -> ya se manejó en parsear_acceso_miembro
-            return Ok(Expresion::LlamadaFuncion {
-                nombre: "anon".to_string(),
+            return Ok(Expresion::Invocar {
+                destinatario: Box::new(expr),
                 argumentos,
             });
         }
@@ -851,4 +813,52 @@ impl Parser {
 
         Ok(argumentos)
     }
+}
+
+/// Palabras clave que también valen como identificadores (soft keywords: son
+/// keywords solo en contextos específicos).
+///
+/// Es la **única** lista: `es_inicio_expresion` la consulta para decidir si
+/// `retornar` lleva valor. Antes eran dos listas y la de `retornar` no incluía
+/// `tiempo`, así que `retornar tiempo` se partía en `retornar` + una sentencia
+/// suelta y la función devolvía nulo (le pasaba a los ejemplos con una variable
+/// llamada `tiempo`).
+pub(super) fn es_identificador_soft(tipo: &TokenTipo) -> bool {
+    matches!(
+        tipo,
+        TokenTipo::Otro
+            | TokenTipo::Tiempo
+            | TokenTipo::Implementa
+            | TokenTipo::Donde
+            | TokenTipo::Para
+            | TokenTipo::Caso
+            | TokenTipo::Seleccionar
+            | TokenTipo::Retornar
+            | TokenTipo::Importar
+            | TokenTipo::Hilo
+            | TokenTipo::Canal
+            | TokenTipo::Tipo
+            | TokenTipo::Funcion
+            | TokenTipo::Clase
+            | TokenTipo::Rasgo
+            | TokenTipo::Externo
+            | TokenTipo::Prestado
+            | TokenTipo::Constructor
+            | TokenTipo::Coincidir
+            | TokenTipo::Repetir
+            | TokenTipo::Mientras
+            | TokenTipo::Variable
+            | TokenTipo::Constante
+            | TokenTipo::Nuevo
+            | TokenTipo::Nulo
+            | TokenTipo::Verdadero
+            | TokenTipo::Falso
+            | TokenTipo::Este
+            | TokenTipo::Escribir
+            | TokenTipo::Leer
+            | TokenTipo::BD
+            | TokenTipo::Enviar
+            | TokenTipo::Recibir
+            | TokenTipo::Unir
+    )
 }

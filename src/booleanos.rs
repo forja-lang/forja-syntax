@@ -252,6 +252,15 @@ fn recolectar_expr(expr: &Expresion, nombres: &mut HashSet<String>) {
                 recolectar_expr(a, nombres);
             }
         }
+        Expresion::Invocar {
+            destinatario,
+            argumentos,
+        } => {
+            recolectar_expr(destinatario, nombres);
+            for a in argumentos {
+                recolectar_expr(a, nombres);
+            }
+        }
         Expresion::AccesoMiembro { objeto, .. }
         | Expresion::Referencia { expr: objeto, .. }
         | Expresion::Anterior(objeto) => recolectar_expr(objeto, nombres),
@@ -524,6 +533,15 @@ fn reescribir_expr(expr: &mut Expresion, nombres: &HashSet<String>) {
             objeto, argumentos, ..
         } => {
             reescribir_expr(objeto, nombres);
+            for a in argumentos {
+                reescribir_expr(a, nombres);
+            }
+        }
+        Expresion::Invocar {
+            destinatario,
+            argumentos,
+        } => {
+            reescribir_expr(destinatario, nombres);
             for a in argumentos {
                 reescribir_expr(a, nombres);
             }

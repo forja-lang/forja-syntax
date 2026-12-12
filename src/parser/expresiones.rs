@@ -187,6 +187,21 @@ impl Parser {
             }
 
             // nombre[índice] como expresión de lectura
+            // `nombre[índice](args)`: la llamada va al valor guardado en la
+            // casilla. Sin esto los paréntesis quedaban sin consumir y la
+            // llamada se descartaba en silencio.
+            if self.coincide(TokenTipo::ParenAbrir) {
+                self.avanzar();
+                let argumentos = self.parsear_argumentos()?;
+                self.esperar(
+                    TokenTipo::ParenCerrar,
+                    "Se esperaba ')' después de los argumentos.",
+                )?;
+                return Ok(Some(Declaracion::Expresion(Expresion::Invocar {
+                    destinatario: Box::new(expr),
+                    argumentos,
+                })));
+            }
             return Ok(Some(Declaracion::Expresion(expr)));
         }
 
@@ -396,12 +411,14 @@ impl Parser {
             }
 
             // nombre.miembro o nombre.miembro.submiembro...
+            let mut padre = Expresion::Identificador {
+                nombre: nombre_clon,
+                linea,
+                columna,
+            };
+            let mut ultimo_miembro = miembro.clone();
             let mut expr = Expresion::AccesoMiembro {
-                objeto: Box::new(Expresion::Identificador {
-                    nombre: nombre_clon,
-                    linea,
-                    columna,
-                }),
+                objeto: Box::new(padre.clone()),
                 miembro,
             };
             // Encadenar más .miembro
@@ -424,6 +441,8 @@ impl Parser {
                             argumentos,
                         }));
                     }
+                    padre = expr.clone();
+                    ultimo_miembro = m2.clone();
                     expr = Expresion::AccesoMiembro {
                         objeto: Box::new(expr),
                         miembro: m2,
@@ -431,6 +450,27 @@ impl Parser {
                     continue;
                 }
                 break;
+            }
+            // `este.cabeza.anterior = nuevo`: antes el `=` quedaba sin consumir
+            // y la asignación se descartaba en silencio.
+            if self.coincide(TokenTipo::Igual) {
+                self.avanzar();
+                let valor = self.parsear_expresion()?;
+                return Ok(Some(Declaracion::Expresion(Expresion::AsignacionCampo {
+                    objeto: Box::new(padre),
+                    campo: ultimo_miembro,
+                    valor: Box::new(valor),
+                })));
+            }
+            if let Some(operador) = self.tomar_operador_compuesto() {
+                let valor = self.parsear_expresion()?;
+                return Ok(Some(Declaracion::Expresion(
+                    Expresion::AsignacionCompuesta {
+                        objetivo: Box::new(expr),
+                        operador,
+                        valor: Box::new(valor),
+                    },
+                )));
             }
             return Ok(Some(Declaracion::Expresion(expr)));
         }

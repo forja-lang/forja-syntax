@@ -181,7 +181,13 @@ impl Parser {
                 // sentencia aparte y la función devolvía nulo.
                 | TokenTipo::ResultadoKw
                 | TokenTipo::Anterior
-        ) || (self.coincide(TokenTipo::Funcion)
+        )
+            // Las mismas soft keywords que acepta `parsear_expresion_primaria`
+            // como identificador. Es una sola lista: cuando `retornar` no las
+            // conocía, `retornar tiempo` (o `unir`, `enviar`, …) se partía en
+            // dos sentencias y la función devolvía nulo.
+            || primarias::es_identificador_soft(&self.peek().tipo)
+            || (self.coincide(TokenTipo::Funcion)
             // `func(x) { … }` (closure literal) empieza una expresión; una
             // declaración `funcion nombre(` no.
             && self

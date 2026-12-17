@@ -564,6 +564,23 @@ mod tests {
     }
 
     #[test]
+    fn muchas_sentencias_no_filtran_profundidad() {
+        // Cada sentencia que arranca con identificador/este hacia un `return`
+        // temprano sin decrementar `profundidad`: un archivo con >256
+        // sentencias simples fallaba con "DemasiadaAnidación".
+        let mut fuente = String::from("funcion f() {\n    variable x = 0\n");
+        for _ in 0..400 {
+            fuente.push_str("    x = x + 1\n");
+        }
+        fuente.push_str("}\n");
+        let prog = parsear_fuente(&fuente).expect("no debe superar el límite de anidación");
+        match &prog.declaraciones[0] {
+            Declaracion::Funcion { cuerpo, .. } => assert_eq!(cuerpo.len(), 401),
+            otra => panic!("se esperaba una función, llegó: {otra:?}"),
+        }
+    }
+
+    #[test]
     fn test_tipo_de_una_letra_no_es_generico() {
         // `tipo F =...` declaraba el tipo, pero `f: F` se parseaba como
         // parámetro genérico y la exhaustividad no veía el enum.

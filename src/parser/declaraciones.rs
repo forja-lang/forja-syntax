@@ -144,6 +144,7 @@ impl Parser {
                         Ok(r) => Ok(r),
                         Err(_) => {
                             self.avanzar();
+                            self.profundidad -= 1;
                             return self.parsear_declaracion();
                         }
                     }
@@ -196,7 +197,9 @@ impl Parser {
                     let tok = self.peek().clone();
                     let (linea, columna) = (tok.linea, tok.columna);
                     self.avanzar();
-                    self.parsear_post_identificador("tipo".to_string(), linea, columna)
+                    let r = self.parsear_post_identificador("tipo".to_string(), linea, columna);
+                    self.profundidad -= 1;
+                    return r;
                 } else {
                     self.parsear_enum()
                 }
@@ -210,7 +213,9 @@ impl Parser {
                 let tok = self.peek().clone();
                 let (linea, columna) = (tok.linea, tok.columna);
                 self.avanzar();
-                self.parsear_post_identificador("resultado".to_string(), linea, columna)
+                let r = self.parsear_post_identificador("resultado".to_string(), linea, columna);
+                self.profundidad -= 1;
+                return r;
             }
             TokenTipo::LlaveCerrar => Ok(None), // fin de bloque
             _ => {
@@ -225,13 +230,16 @@ impl Parser {
                         | TokenTipo::Este
                         | TokenTipo::Nuevo
                 ) {
-                    return self.parsear_expresion_sentencia();
+                    let r = self.parsear_expresion_sentencia();
+                    self.profundidad -= 1;
+                    return r;
                 }
                 // Token inesperado: intentar como expresión; si falla, saltar y reintentar
                 match self.parsear_expresion_sentencia() {
                     Ok(r) => Ok(r),
                     Err(_) => {
                         self.avanzar(); // consumir token problemático
+                        self.profundidad -= 1;
                         return self.parsear_declaracion(); // reintentar
                     }
                 }

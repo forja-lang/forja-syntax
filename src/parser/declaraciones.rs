@@ -120,6 +120,11 @@ impl Parser {
                 "El programa tiene una anidación demasiado profunda. Refactoriza la expresión.",
             ));
         }
+        // Puntos y coma sueltos (`este.x = y;`, estilos C): se ignoran sin
+        // generar error ni recursión.
+        while self.coincide(TokenTipo::PuntoComa) {
+            self.avanzar();
+        }
         if self.es_eof() {
             self.profundidad -= 1;
             return Ok(None);
@@ -245,13 +250,16 @@ impl Parser {
                     self.profundidad -= 1;
                     return r;
                 }
-                // Token inesperado: intentar como expresión; si falla, saltar y reintentar
+                // Token inesperado: intentar como expresión; si falla, consumir
+                // el token y devolver el error (el bucle de `parsear()` sincroniza).
+                // Antes se reintentaba recursivamente `parsear_declaracion()`,
+                // lo que desbordaba la pila con 100k paréntesis sueltos.
                 match self.parsear_expresion_sentencia() {
                     Ok(r) => Ok(r),
-                    Err(_) => {
-                        self.avanzar(); // consumir token problemático
+                    Err(err) => {
+                        self.avanzar();
                         self.profundidad -= 1;
-                        return self.parsear_declaracion(); // reintentar
+                        return Err(err);
                     }
                 }
             }

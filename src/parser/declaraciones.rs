@@ -204,6 +204,17 @@ impl Parser {
                     self.parsear_enum()
                 }
             }
+            // `tiempo` es soft keyword: `tiempo = ui.campo_texto(...)` es una
+            // asignación corriente a una variable llamada `tiempo`. Antes caía
+            // al default como expresión primaria y dejaba `= ...` fuera.
+            TokenTipo::Tiempo => {
+                let tok = self.peek().clone();
+                let (linea, columna) = (tok.linea, tok.columna);
+                self.avanzar();
+                let r = self.parsear_post_identificador("tiempo".to_string(), linea, columna);
+                self.profundidad -= 1;
+                return r;
+            }
             TokenTipo::Implementa => self.parsear_implementacion(),
             // `resultado` es keyword (valor de retorno en postcondiciones) pero
             // también se usa como variable corriente: `resultado = resultado + c`

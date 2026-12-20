@@ -564,6 +564,24 @@ mod tests {
     }
 
     #[test]
+    fn test_tiempo_como_variable_en_asignacion() {
+        // `tiempo` es soft keyword: `tiempo = expr` es una asignación.
+        let prog = parsear_fuente("funcion f() {\n    tiempo = \"08:00\"\n}").unwrap();
+        let cuerpo = match &prog.declaraciones[0] {
+            Declaracion::Funcion { cuerpo, .. } => cuerpo,
+            otra => panic!("se esperaba una función, llegó: {otra:?}"),
+        };
+        assert_eq!(cuerpo.len(), 1);
+        match &cuerpo[0] {
+            Declaracion::Asignacion { nombre, valor, .. } => {
+                assert_eq!(nombre, "tiempo");
+                assert!(matches!(**valor, Expresion::LiteralTexto(_)));
+            }
+            otra => panic!("se esperaba Declaracion::Asignacion, llegó: {otra:?}"),
+        }
+    }
+
+    #[test]
     fn muchas_sentencias_no_filtran_profundidad() {
         // Cada sentencia que arranca con identificador/este hacia un `return`
         // temprano sin decrementar `profundidad`: un archivo con >256

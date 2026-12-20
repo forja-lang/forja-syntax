@@ -790,6 +790,19 @@ mod tests {
     }
 
     #[test]
+    fn parsea_campos_con_variable_sin_duplicar() {
+        let fuente = "clase Nodo { variable id: Entero variable valor variable siguiente constructor(i: Entero) { este.id = i } }";
+        let prog = parsear_fuente(fuente).unwrap();
+        match &prog.declaraciones[0] {
+            Declaracion::Clase { campos, .. } => {
+                let nombres: Vec<&str> = campos.iter().map(|c| c.nombre.as_str()).collect();
+                assert_eq!(nombres, vec!["id", "valor", "siguiente"]);
+            }
+            _ => panic!("Se esperaba Declaracion::Clase"),
+        }
+    }
+
+    #[test]
     fn parsea_instanciacion() {
         let fuente = "variable alumno = nuevo Estudiante(\"Ana\")";
         let prog = parsear_fuente(fuente).unwrap();

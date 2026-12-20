@@ -861,6 +861,13 @@ impl Parser {
         &mut self,
         campos: &mut Vec<VariableClase>,
     ) -> Result<(), ErrorForja> {
+        // Se acepta `variable campo[: Tipo]` / `constante campo[: Tipo]` además
+        // de `campo[: Tipo]`. Antes `variable` se tomaba como nombre de campo y
+        // `campo` como otro campo más: cada campo declarado con `variable`
+        // ocupaba dos palabras en el layout del objeto (+8 B por campo).
+        if self.coincide(TokenTipo::Variable) || self.coincide(TokenTipo::Constante) {
+            self.avanzar();
+        }
         let nombre = self.esperar_identificador("Se esperaba un nombre de campo en la clase.")?;
 
         // Tipo opcional: campo: Tipo

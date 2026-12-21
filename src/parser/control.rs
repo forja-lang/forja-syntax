@@ -718,8 +718,10 @@ impl Parser {
             }
         }
 
-        // Para todo lo demás, parsear como expresión primaria
-        let expr = self.parsear_expresion_primaria()?;
+        // Para todo lo demás, parsear la expresión completa (un literal seguido
+        // de `+ …` es una sentencia binaria válida; primaria dejaba el `+`
+        // fuera y el formateador emitía código que no volvía a parsear).
+        let expr = self.parsear_expresion()?;
         Ok(Some(Declaracion::Expresion(expr)))
     }
 }

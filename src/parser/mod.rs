@@ -612,6 +612,15 @@ mod tests {
     }
 
     #[test]
+    fn expresion_binaria_con_texto_como_sentencia() {
+        let prog = parsear_fuente("\"A\" + x").unwrap();
+        assert!(matches!(
+            prog.declaraciones[0],
+            Declaracion::Expresion(Expresion::Binaria { .. })
+        ));
+    }
+
+    #[test]
     fn expresion_binaria_como_sentencia_en_closure() {
         let prog = parsear_fuente("variable f = func(x) { x + 1 }").unwrap();
         match &prog.declaraciones[0] {

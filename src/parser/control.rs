@@ -647,6 +647,33 @@ impl Parser {
             let tok = self.peek().clone();
             let linea = tok.linea;
             let columna = tok.columna;
+            // Expresión de sentencia (`x + 1` en el cuerpo de un closure):
+            // si sigue un operador binario/ternario, se parsea la expresión
+            // completa; `parsear_post_identificador` sólo cubre declaraciones
+            // (asignación, llamada, índice, miembro).
+            let continua = self.peek_en(1).is_some_and(|t| {
+                matches!(
+                    t.tipo,
+                    TokenTipo::Mas
+                        | TokenTipo::Menos
+                        | TokenTipo::Por
+                        | TokenTipo::Dividido
+                        | TokenTipo::Porcentaje
+                        | TokenTipo::IgualIgual
+                        | TokenTipo::Diferente
+                        | TokenTipo::Mayor
+                        | TokenTipo::Menor
+                        | TokenTipo::MayorIgual
+                        | TokenTipo::MenorIgual
+                        | TokenTipo::Y
+                        | TokenTipo::O
+                        | TokenTipo::Interrogacion
+                ) || matches!(&t.tipo, TokenTipo::Identificador(p) if (p == "y" || p == "o") && t.linea == linea)
+            });
+            if continua {
+                let expr = self.parsear_expresion()?;
+                return Ok(Some(Declaracion::Expresion(expr)));
+            }
             self.avanzar();
             return self.parsear_post_identificador(nombre, linea, columna);
         }

@@ -344,6 +344,24 @@ impl Parser {
     /// - _                    → Ignorar
     /// - literal (42, "hola", verdadero, etc.) → Literal(expr)
     fn parsear_patron(&mut self) -> Result<Patron, ErrorForja> {
+        // `1..3`: el postfijo de expresión intentaría leer `.miembro`; se
+        // rechaza antes con un mensaje claro (los rangos en patrones aún no
+        // existen en el AST).
+        if matches!(
+            self.peek().tipo,
+            TokenTipo::Numero(_) | TokenTipo::Decimal { .. } | TokenTipo::LiteralExacto(_, _)
+        ) && self.peek_en(1).is_some_and(|t| t.tipo == TokenTipo::Punto)
+            && self.peek_en(2).is_some_and(|t| t.tipo == TokenTipo::Punto)
+        {
+            return Err(ErrorForja::con_codigo(
+                ErrorTipo::ErrorSintactico,
+                self.linea_actual(),
+                self.columna_actual(),
+                Span::punto(self.columna_actual()),
+                "El operador de rango `..` no está implementado en patrones.",
+                "Usá literales separados con `|` (`caso 1 | 2 | 3`) por ahora.",
+            ));
+        }
         match &self.peek().tipo {
             TokenTipo::Identificador(nombre) => {
                 let nombre = nombre.clone();
@@ -401,6 +419,18 @@ impl Parser {
             | TokenTipo::Falso
             | TokenTipo::Nulo => {
                 let expr = self.parsear_expresion_primaria()?;
+                if self.coincide(TokenTipo::Punto)
+                    && self.peek_en(1).is_some_and(|t| t.tipo == TokenTipo::Punto)
+                {
+                    return Err(ErrorForja::con_codigo(
+                        ErrorTipo::ErrorSintactico,
+                        self.linea_actual(),
+                        self.columna_actual(),
+                        Span::punto(self.columna_actual()),
+                        "El operador de rango `..` no está implementado en patrones.",
+                        "Usá literales separados con `|` (`caso 1 | 2 | 3`) por ahora.",
+                    ));
+                }
                 Ok(Patron::Literal(expr))
             }
             TokenTipo::Menos => {
@@ -578,6 +608,26 @@ mod tests {
                 assert!(matches!(**valor, Expresion::LiteralTexto(_)));
             }
             otra => panic!("se esperaba Declaracion::Asignacion, llegó: {otra:?}"),
+        }
+    }
+
+    #[test]
+    fn expresion_binaria_como_sentencia_en_closure() {
+        let prog = parsear_fuente("variable f = func(x) { x + 1 }").unwrap();
+        match &prog.declaraciones[0] {
+            Declaracion::Variable {
+                valor: Some(expr), ..
+            } => match expr {
+                Expresion::Closure { cuerpo, .. } => {
+                    assert_eq!(cuerpo.len(), 1);
+                    assert!(matches!(
+                        cuerpo[0],
+                        Declaracion::Expresion(Expresion::Binaria { .. })
+                    ));
+                }
+                otra => panic!("se esperaba closure, llegó: {otra:?}"),
+            },
+            otra => panic!("se esperaba variable, llegó: {otra:?}"),
         }
     }
 

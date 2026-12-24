@@ -457,6 +457,34 @@ impl Parser {
     pub(crate) fn parsear_postfijo(&mut self, expr: Expresion) -> Result<Expresion, ErrorForja> {
         let mut expr = expr;
         loop {
+            // `..` y `::` se lexean como dos tokens (`.`/`:` repetidos). Se
+            // reconocen acá para dar un error claro en vez de "Se esperaba ')'".
+            if self.coincide(TokenTipo::Punto)
+                && self.peek_en(1).is_some_and(|t| t.tipo == TokenTipo::Punto)
+            {
+                return Err(ErrorForja::con_codigo(
+                    ErrorTipo::ErrorSintactico,
+                    self.linea_actual(),
+                    self.columna_actual(),
+                    Span::punto(self.columna_actual()),
+                    "El operador de rango `..` no está implementado.",
+                    "Usá arreglos explícitos (`[1, 2, 3]`) o la función `rango(inicio, fin, paso)` de `std/colecciones`.",
+                ));
+            }
+            if self.coincide(TokenTipo::DosPuntos)
+                && self
+                    .peek_en(1)
+                    .is_some_and(|t| t.tipo == TokenTipo::DosPuntos)
+            {
+                return Err(ErrorForja::con_codigo(
+                    ErrorTipo::ErrorSintactico,
+                    self.linea_actual(),
+                    self.columna_actual(),
+                    Span::punto(self.columna_actual()),
+                    "El operador `::` no está implementado.",
+                    "Importá el módulo y usá el separador `.` (`importar \"std/io\"` y `io.leer_linea()`).",
+                ));
+            }
             if self.coincide(TokenTipo::Punto) {
                 expr = self.parsear_acceso_miembro(expr)?;
             } else if self.coincide(TokenTipo::ParenAbrir) {

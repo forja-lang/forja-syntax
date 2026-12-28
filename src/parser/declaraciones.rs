@@ -53,16 +53,16 @@ impl Parser {
                                 ));
                             }
                         }
-                        Declaracion::Clase { nombre, .. } | Declaracion::Enum { nombre, .. } => {
-                            if !tipos_vistos.insert(nombre.clone()) {
-                                self.errores.push(ErrorForja::nuevo(
-                                    ErrorTipo::ErrorSemantico,
-                                    linea,
-                                    columna,
-                                    &format!("El tipo '{}' ya está declarado en este ámbito.", nombre),
-                                    "Usá un nombre diferente para el tipo.",
-                                ));
-                            }
+                        Declaracion::Clase { nombre, .. } | Declaracion::Enum { nombre, .. }
+                            if !tipos_vistos.insert(nombre.clone()) =>
+                        {
+                            self.errores.push(ErrorForja::nuevo(
+                                ErrorTipo::ErrorSemantico,
+                                linea,
+                                columna,
+                                &format!("El tipo '{}' ya está declarado en este ámbito.", nombre),
+                                "Usá un nombre diferente para el tipo.",
+                            ));
                         }
                         _ => {}
                     }

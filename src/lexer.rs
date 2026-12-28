@@ -1287,6 +1287,208 @@ impl Lexer {
     }
 }
 
+/// Comentario del código fuente, con su ubicación y el token que le sigue
+/// (para poder reinsertarlo al reformatear sin perder el orden).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Comentario {
+    pub linea: usize,
+    pub columna: usize,
+    pub texto: String,
+    pub bloque: bool,
+    /// Clave del siguiente token significativo (excluye doc comments y EOF).
+    pub siguiente_token: Option<String>,
+    /// Aparición (0-based) de esa clave en el flujo de tokens original.
+    pub siguiente_ocurrencia: usize,
+}
+
+/// Extrae los comentarios (`//`, `///` y `/* */`) del fuente, ignorando los
+/// marcadores que aparecen dentro de strings o literales de carácter.
+///
+/// Es la base de el formatter reconstruye desde el AST (que no conserva
+/// comentarios), así que se reinsertan por línea del token siguiente.
+pub fn extraer_comentarios(fuente: &str) -> Vec<Comentario> {
+    struct Crudo {
+        linea: usize,
+        columna: usize,
+        fin_linea: usize,
+        fin_columna: usize,
+        texto: String,
+        bloque: bool,
+    }
+
+    let chars: Vec<char> = fuente.chars().collect();
+    let mut crudos: Vec<Crudo> = Vec::new();
+    let mut i = 0usize;
+    let mut linea = 1usize;
+    let mut columna = 1usize;
+
+    while i < chars.len() {
+        let c = chars[i];
+        match c {
+            '"' => {
+                i += 1;
+                columna += 1;
+                while i < chars.len() {
+                    match chars[i] {
+                        '\\' => {
+                            i += 1;
+                            columna += 1;
+                            if i < chars.len() {
+                                if chars[i] == '\n' {
+                                    linea += 1;
+                                    columna = 1;
+                                } else {
+                                    columna += 1;
+                                }
+                                i += 1;
+                            }
+                        }
+                        '"' => {
+                            i += 1;
+                            columna += 1;
+                            break;
+                        }
+                        '\n' => {
+                            linea += 1;
+                            columna = 1;
+                            i += 1;
+                        }
+                        _ => {
+                            i += 1;
+                            columna += 1;
+                        }
+                    }
+                }
+            }
+            '\'' => {
+                // Literal de carácter: saltar hasta la comilla de cierre en la
+                // misma línea (el lexer también acepta 'texto').
+                let (l0, c0) = (linea, columna);
+                let mut j = i + 1;
+                let mut cerrado = false;
+                while j < chars.len() && chars[j] != '\n' {
+                    if chars[j] == '\\' {
+                        j += 2;
+                        continue;
+                    }
+                    if chars[j] == '\'' {
+                        cerrado = true;
+                        break;
+                    }
+                    j += 1;
+                }
+                if cerrado {
+                    while i <= j && i < chars.len() {
+                        if chars[i] == '\n' {
+                            linea += 1;
+                            columna = 1;
+                        } else {
+                            columna += 1;
+                        }
+                        i += 1;
+                    }
+                } else {
+                    linea = l0;
+                    columna = c0;
+                    i += 1;
+                    columna += 1;
+                }
+            }
+            '/' if chars.get(i + 1) == Some(&'/') => {
+                let (li, co) = (linea, columna);
+                let inicio = i;
+                while i < chars.len() && chars[i] != '\n' {
+                    i += 1;
+                    columna += 1;
+                }
+                let texto: String = chars[inicio..i].iter().collect();
+                crudos.push(Crudo {
+                    linea: li,
+                    columna: co,
+                    fin_linea: linea,
+                    fin_columna: columna,
+                    texto,
+                    bloque: false,
+                });
+            }
+            '/' if chars.get(i + 1) == Some(&'*') => {
+                let (li, co) = (linea, columna);
+                let inicio = i;
+                i += 2;
+                columna += 2;
+                while i < chars.len() {
+                    if chars[i] == '*' && chars.get(i + 1) == Some(&'/') {
+                        i += 2;
+                        columna += 2;
+                        break;
+                    }
+                    if chars[i] == '\n' {
+                        linea += 1;
+                        columna = 1;
+                    } else {
+                        columna += 1;
+                    }
+                    i += 1;
+                }
+                let texto: String = chars[inicio..i].iter().collect();
+                crudos.push(Crudo {
+                    linea: li,
+                    columna: co,
+                    fin_linea: linea,
+                    fin_columna: columna,
+                    texto,
+                    bloque: true,
+                });
+            }
+            '\n' => {
+                linea += 1;
+                columna = 1;
+                i += 1;
+            }
+            _ => {
+                i += 1;
+                columna += 1;
+            }
+        }
+    }
+
+    // Tokens significativos (sin doc comments ni EOF) para asociar cada
+    // comentario con el token que lo sigue.
+    let mut tokens: Vec<(usize, usize, String)> = Vec::new();
+    if let Ok(lista) = Lexer::nuevo(fuente).tokenize() {
+        for t in lista {
+            if matches!(t.tipo, TokenTipo::DocComment(_) | TokenTipo::EOF) {
+                continue;
+            }
+            tokens.push((t.linea, t.columna, format!("{:?}", t.tipo)));
+        }
+    }
+
+    let mut resultado = Vec::with_capacity(crudos.len());
+    for crudo in crudos {
+        let idx = tokens
+            .iter()
+            .position(|(l, c, _)| (*l, *c) > (crudo.fin_linea, crudo.fin_columna));
+        let (siguiente_token, siguiente_ocurrencia) = match idx {
+            Some(idx) => {
+                let clave = tokens[idx].2.clone();
+                let previas = tokens[..idx].iter().filter(|(_, _, k)| *k == clave).count();
+                (Some(clave), previas)
+            }
+            None => (None, 0),
+        };
+        resultado.push(Comentario {
+            linea: crudo.linea,
+            columna: crudo.columna,
+            texto: crudo.texto,
+            bloque: crudo.bloque,
+            siguiente_token,
+            siguiente_ocurrencia,
+        });
+    }
+    resultado
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1631,206 +1833,4 @@ mod tests {
         assert_eq!(tokens[4].tipo, TokenTipo::Texto("".to_string()));
         assert_eq!(tokens[5].tipo, TokenTipo::ParenCerrar);
     }
-}
-
-/// Comentario del código fuente, con su ubicación y el token que le sigue
-/// (para poder reinsertarlo al reformatear sin perder el orden).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Comentario {
-    pub linea: usize,
-    pub columna: usize,
-    pub texto: String,
-    pub bloque: bool,
-    /// Clave del siguiente token significativo (excluye doc comments y EOF).
-    pub siguiente_token: Option<String>,
-    /// Aparición (0-based) de esa clave en el flujo de tokens original.
-    pub siguiente_ocurrencia: usize,
-}
-
-/// Extrae los comentarios (`//`, `///` y `/* */`) del fuente, ignorando los
-/// marcadores que aparecen dentro de strings o literales de carácter.
-///
-/// Es la base de el formatter reconstruye desde el AST (que no conserva
-/// comentarios), así que se reinsertan por línea del token siguiente.
-pub fn extraer_comentarios(fuente: &str) -> Vec<Comentario> {
-    struct Crudo {
-        linea: usize,
-        columna: usize,
-        fin_linea: usize,
-        fin_columna: usize,
-        texto: String,
-        bloque: bool,
-    }
-
-    let chars: Vec<char> = fuente.chars().collect();
-    let mut crudos: Vec<Crudo> = Vec::new();
-    let mut i = 0usize;
-    let mut linea = 1usize;
-    let mut columna = 1usize;
-
-    while i < chars.len() {
-        let c = chars[i];
-        match c {
-            '"' => {
-                i += 1;
-                columna += 1;
-                while i < chars.len() {
-                    match chars[i] {
-                        '\\' => {
-                            i += 1;
-                            columna += 1;
-                            if i < chars.len() {
-                                if chars[i] == '\n' {
-                                    linea += 1;
-                                    columna = 1;
-                                } else {
-                                    columna += 1;
-                                }
-                                i += 1;
-                            }
-                        }
-                        '"' => {
-                            i += 1;
-                            columna += 1;
-                            break;
-                        }
-                        '\n' => {
-                            linea += 1;
-                            columna = 1;
-                            i += 1;
-                        }
-                        _ => {
-                            i += 1;
-                            columna += 1;
-                        }
-                    }
-                }
-            }
-            '\'' => {
-                // Literal de carácter: saltar hasta la comilla de cierre en la
-                // misma línea (el lexer también acepta 'texto').
-                let (l0, c0) = (linea, columna);
-                let mut j = i + 1;
-                let mut cerrado = false;
-                while j < chars.len() && chars[j] != '\n' {
-                    if chars[j] == '\\' {
-                        j += 2;
-                        continue;
-                    }
-                    if chars[j] == '\'' {
-                        cerrado = true;
-                        break;
-                    }
-                    j += 1;
-                }
-                if cerrado {
-                    while i <= j && i < chars.len() {
-                        if chars[i] == '\n' {
-                            linea += 1;
-                            columna = 1;
-                        } else {
-                            columna += 1;
-                        }
-                        i += 1;
-                    }
-                } else {
-                    linea = l0;
-                    columna = c0;
-                    i += 1;
-                    columna += 1;
-                }
-            }
-            '/' if chars.get(i + 1) == Some(&'/') => {
-                let (li, co) = (linea, columna);
-                let inicio = i;
-                while i < chars.len() && chars[i] != '\n' {
-                    i += 1;
-                    columna += 1;
-                }
-                let texto: String = chars[inicio..i].iter().collect();
-                crudos.push(Crudo {
-                    linea: li,
-                    columna: co,
-                    fin_linea: linea,
-                    fin_columna: columna,
-                    texto,
-                    bloque: false,
-                });
-            }
-            '/' if chars.get(i + 1) == Some(&'*') => {
-                let (li, co) = (linea, columna);
-                let inicio = i;
-                i += 2;
-                columna += 2;
-                while i < chars.len() {
-                    if chars[i] == '*' && chars.get(i + 1) == Some(&'/') {
-                        i += 2;
-                        columna += 2;
-                        break;
-                    }
-                    if chars[i] == '\n' {
-                        linea += 1;
-                        columna = 1;
-                    } else {
-                        columna += 1;
-                    }
-                    i += 1;
-                }
-                let texto: String = chars[inicio..i].iter().collect();
-                crudos.push(Crudo {
-                    linea: li,
-                    columna: co,
-                    fin_linea: linea,
-                    fin_columna: columna,
-                    texto,
-                    bloque: true,
-                });
-            }
-            '\n' => {
-                linea += 1;
-                columna = 1;
-                i += 1;
-            }
-            _ => {
-                i += 1;
-                columna += 1;
-            }
-        }
-    }
-
-    // Tokens significativos (sin doc comments ni EOF) para asociar cada
-    // comentario con el token que lo sigue.
-    let mut tokens: Vec<(usize, usize, String)> = Vec::new();
-    if let Ok(lista) = Lexer::nuevo(fuente).tokenize() {
-        for t in lista {
-            if matches!(t.tipo, TokenTipo::DocComment(_) | TokenTipo::EOF) {
-                continue;
-            }
-            tokens.push((t.linea, t.columna, format!("{:?}", t.tipo)));
-        }
-    }
-
-    let mut resultado = Vec::with_capacity(crudos.len());
-    for crudo in crudos {
-        let idx = tokens
-            .iter()
-            .position(|(l, c, _)| (*l, *c) > (crudo.fin_linea, crudo.fin_columna));
-        let (siguiente_token, siguiente_ocurrencia) = match idx {
-            Some(idx) => {
-                let clave = tokens[idx].2.clone();
-                let previas = tokens[..idx].iter().filter(|(_, _, k)| *k == clave).count();
-                (Some(clave), previas)
-            }
-            None => (None, 0),
-        };
-        resultado.push(Comentario {
-            linea: crudo.linea,
-            columna: crudo.columna,
-            texto: crudo.texto,
-            bloque: crudo.bloque,
-            siguiente_token,
-            siguiente_ocurrencia,
-        });
-    }
-    resultado
 }

@@ -16,10 +16,58 @@ impl Parser {
     /// Parsea el programa completo
     pub fn parsear(&mut self) -> Result<Programa, Vec<ErrorForja>> {
         let mut declaraciones = Vec::new();
+        let mut variables_vistas = std::collections::HashSet::new();
+        let mut funciones_vistas = std::collections::HashSet::new();
+        let mut tipos_vistos = std::collections::HashSet::new();
 
         while !self.es_eof() {
+            let linea = self.linea_actual();
+            let columna = self.columna_actual();
             match self.parsear_declaracion() {
-                Ok(Some(decl)) => declaraciones.push(decl),
+                Ok(Some(decl)) => {
+                    match &decl {
+                        Declaracion::Variable { nombre, .. } => {
+                            if !variables_vistas.insert(nombre.clone()) {
+                                self.errores.push(ErrorForja::nuevo(
+                                    ErrorTipo::ErrorSemantico,
+                                    linea,
+                                    columna,
+                                    &format!("La variable '{}' ya está declarada en este ámbito.", nombre),
+                                    "Usá un nombre diferente para la nueva variable.",
+                                ));
+                            }
+                        }
+                        Declaracion::Funcion { nombre, parametros, .. } => {
+                            let firma: Vec<String> = parametros
+                                .iter()
+                                .map(|p| format!("{:?}", p.tipo))
+                                .collect();
+                            let clave = format!("{}:{}", nombre, firma.join(","));
+                            if !funciones_vistas.insert(clave) {
+                                self.errores.push(ErrorForja::nuevo(
+                                    ErrorTipo::ErrorSemantico,
+                                    linea,
+                                    columna,
+                                    &format!("La función '{}' ya está declarada con la misma firma.", nombre),
+                                    "Cambiá el nombre o los tipos de los parámetros (la sobrecarga por tipo está permitida).",
+                                ));
+                            }
+                        }
+                        Declaracion::Clase { nombre, .. } | Declaracion::Enum { nombre, .. } => {
+                            if !tipos_vistos.insert(nombre.clone()) {
+                                self.errores.push(ErrorForja::nuevo(
+                                    ErrorTipo::ErrorSemantico,
+                                    linea,
+                                    columna,
+                                    &format!("El tipo '{}' ya está declarado en este ámbito.", nombre),
+                                    "Usá un nombre diferente para el tipo.",
+                                ));
+                            }
+                        }
+                        _ => {}
+                    }
+                    declaraciones.push(decl);
+                }
                 Ok(None) => break,
                 Err(mut err) => {
                     if err.span_bytes.is_none() {

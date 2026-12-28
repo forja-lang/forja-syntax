@@ -32,16 +32,19 @@ impl Parser {
                                     ErrorTipo::ErrorSemantico,
                                     linea,
                                     columna,
-                                    &format!("La variable '{}' ya está declarada en este ámbito.", nombre),
+                                    &format!(
+                                        "La variable '{}' ya está declarada en este ámbito.",
+                                        nombre
+                                    ),
                                     "Usá un nombre diferente para la nueva variable.",
                                 ));
                             }
                         }
-                        Declaracion::Funcion { nombre, parametros, .. } => {
-                            let firma: Vec<String> = parametros
-                                .iter()
-                                .map(|p| format!("{:?}", p.tipo))
-                                .collect();
+                        Declaracion::Funcion {
+                            nombre, parametros, ..
+                        } => {
+                            let firma: Vec<String> =
+                                parametros.iter().map(|p| format!("{:?}", p.tipo)).collect();
                             let clave = format!("{}:{}", nombre, firma.join(","));
                             if !funciones_vistas.insert(clave) {
                                 self.errores.push(ErrorForja::nuevo(
